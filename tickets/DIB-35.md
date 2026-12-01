@@ -1,10 +1,12 @@
 ---
 id: DIB-35
 title: "DIB-35 — A coordinated store's tickets say status: orchestrator, and Dibber asks the coordinator where they stand"
-status: in-review
+status: done
 depends_on: []
 order: 162
 tags: [spec, coordinator]
+prs: [https://github.com/immediately-run/dibber/pull/41]
+updated: 2026-12-01
 ---
 
 **Brief:** from the owner, 2026-11-28: "Dibber tickets should use "status: orchestrator" when used with baton." Asked what a file says once the coordinator closes the ticket, the owner chose that it stays `orchestrator`: closure lives only in the coordinator, and withdrawals stay the store's to write.
@@ -38,9 +40,9 @@ A status that says "ask the coordinator" removes the second copy.
 
 ### Exit criteria
 
-- [ ] Tests: `orchestrator` is refused without a coordinator; never ready without the query; `new` writes it with a coordinator; `claim`, `set <live status>` and `done` refuse it; `set withdrawn` is accepted; `list` shows a fake coordinator's states; `migrate --to-orchestrator` converts live tickets only.
-- [ ] `dibber check` passes on the conformance stores, a coordinated one among them.
-- [ ] `npm test` green; published in the next release.
+- [x] Tests: `orchestrator` is refused without a coordinator; never ready without the query; `new` writes it with a coordinator; `claim`, `set <live status>` and `done` refuse it; `set withdrawn` is accepted; `list` shows a fake coordinator's states; `migrate --to-orchestrator` converts live tickets only.
+- [x] `dibber check` passes on the conformance stores, a coordinated one among them.
+- [x] `npm test` green; published in the next release.
 
 **Used by:** Baton's half (a `baton:` ticket filed with this one), which reads `orchestrator` as live, takes closure from its own record, answers the status query, and migrates its home.
 
@@ -49,3 +51,5 @@ A status that says "ask the coordinator" removes the second copy.
 _filed 2026-11-28._
 
 _2026-12-01: built; publishing is left._
+
+_2026-12-01: released in 0.5.0, https://github.com/immediately-run/dibber/pull/41._
