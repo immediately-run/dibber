@@ -1,4 +1,11 @@
 {
   "store": "tickets",
-  "prefix": "EK"
+  "prefix": "EK",
+  "coordinator": {
+    "next": [
+      "coordinator",
+      "next",
+      "<prefix>"
+    ]
+  }
 }

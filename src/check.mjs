@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { SKILL_HOMES, skillInstallProblem } from './init.mjs';
-import { readStore, rel, CLOSED, STATUSES, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
+import { readStore, rel, CLOSED, STATUSES, COORDINATED, hasCoordinator, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const legacyPageKind = (meta) =>
@@ -97,6 +97,9 @@ export function checkStore(root) {
         const rule = e.instancePath === '/status' ? 'R-DIB-6' : 'R-DIB-5';
         err(rule, file, describeSchemaError(e));
       }
+    }
+    if (meta.status === COORDINATED && !hasCoordinator(settings)) {
+      err('R-DIB-6', file, `\`status: ${COORDINATED}\` needs a \`coordinator\` in .dibber/config.json`);
     }
     if (validateItem && !validateItem(meta)) {
       for (const e of validateItem.errors) err('R-DIB-3', file, `the store's item.schema.json: ${describeSchemaError(e)}`);

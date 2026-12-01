@@ -8,10 +8,12 @@ import { parseDocument } from 'yaml';
 
 /** The statuses of R-DIB-6, by class. */
 export const LIVE = ['available', 'in-progress', 'in-review', 'deprioritized'];
+/** Live, with its progress in the coordinator's record (R-DIB-6, [DIB-35](../tickets/DIB-35.md)). */
+export const COORDINATED = 'orchestrator';
 export const CLOSED_DONE = ['done'];
 export const CLOSED_WITHDRAWN = ['withdrawn', 'superseded', 'deferred'];
 export const CLOSED = [...CLOSED_DONE, ...CLOSED_WITHDRAWN];
-export const STATUSES = [...LIVE, ...CLOSED];
+export const STATUSES = [...LIVE, COORDINATED, ...CLOSED];
 
 export const ID_RE = /^(?:[A-Za-z][A-Za-z0-9]*-(?:[0-9]+|[a-z0-9]{4,})|[A-Z][A-Z0-9]*-[0-9]+[a-z0-9]*)$/;
 export const QUALIFIED_RE = /^([a-z0-9][a-z0-9._-]*):((?:[A-Za-z][A-Za-z0-9]*-(?:[0-9]+|[a-z0-9]{4,})|[A-Z][A-Z0-9]*-[0-9]+[a-z0-9]*))$/;
@@ -52,6 +54,9 @@ export function readSettings(root) {
     raw,
   };
 }
+
+/** The settings name a coordinator (R-DIB-14). */
+export const hasCoordinator = (settings) => typeof settings.raw?.coordinator === 'object' && settings.raw.coordinator !== null && !Array.isArray(settings.raw.coordinator);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {

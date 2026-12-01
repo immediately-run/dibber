@@ -465,3 +465,118 @@ test('import translates source statuses before writing Dibber tickets (DIB-27)',
   assert.deepEqual(store.tickets.slice(1).map(({ meta }) => meta.status),
     ['available', 'in-progress', 'done', 'withdrawn', 'superseded']);
 });
+
+// [DIB-35](../tickets/DIB-35.md)
+async function coordinated(answer, { status = true } = {}) {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'C');
+  const script = `process.stdout.write(${JSON.stringify(JSON.stringify(answer))}.replace('ARGS', process.argv.slice(1).join(',')))`;
+  writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify({
+    store: 'tickets', prefix: 'C',
+    coordinator: { next: [process.execPath, '-e', 'console.log(1)'], ...(status && { status: [process.execPath, '-e', script, '<ids>'] }) },
+  }));
+  const file = (id) => join(dir, 'tickets', `${id}.md`);
+  const ids = [];
+  for (const title of ['One', 'Two', 'Three']) {
+    const r = await dibber(dir, 'new', '--offline', '--title', title, '--json');
+    assert.equal(r.code, 0, r.stderr);
+    ids.push(JSON.parse(r.stdout).id);
+  }
+  return { dir, ids, file };
+}
+
+test('new writes orchestrator with a coordinator, and --status overrides it (DIB-35)', async () => {
+  const { dir, ids, file } = await coordinated({ tickets: {} });
+  for (const id of ids) assert.match(readFileSync(file(id), 'utf8'), /^status: orchestrator$/m);
+  const r = JSON.parse((await dibber(dir, 'new', '--offline', '--title', 'Own', '--status', 'available', '--json')).stdout);
+  assert.match(readFileSync(file(r.id), 'utf8'), /^status: available$/m);
+  assert.match((await dibber(dir, 'new', '--offline', '--title', 'No', '--status', 'done')).stderr, /a new ticket's status/);
+  const alone = repo().dir;
+  await dibber(alone, 'init', '--yes', '--prefix', 'A');
+  const made = JSON.parse((await dibber(alone, 'new', '--title', 'Plain', '--json')).stdout);
+  assert.match(readFileSync(join(alone, made.file), 'utf8'), /^status: available$/m);
+  assert.match((await dibber(alone, 'new', '--title', 'No', '--status', 'orchestrator')).stderr, /needs a `coordinator`/);
+});
+
+test('claim, done and live statuses are refused on a coordinated ticket; withdrawal is not (DIB-35)', async () => {
+  const { dir, ids: [a, b, c], file } = await coordinated({ tickets: {} });
+  const before = readFileSync(file(a), 'utf8');
+  for (const args of [['claim', a], ['claim', a, '--force'], ['done', a], ['set', a, 'available'], ['set', a, 'in-progress'], ['set', a, 'deprioritized']]) {
+    const r = await dibber(dir, ...args);
+    assert.equal(r.code, 2, args.join(' '));
+    assert.match(r.stderr, /coordinat/);
+  }
+  assert.equal(readFileSync(file(a), 'utf8'), before);
+  assert.equal((await dibber(dir, 'set', a, 'withdrawn')).code, 0);
+  assert.equal((await dibber(dir, 'set', b, 'superseded')).code, 0);
+  assert.equal((await dibber(dir, 'set', c, 'deferred')).code, 0);
+});
+
+test('list shows the coordinator’s states, and --offline asks nothing (DIB-35)', async () => {
+  const answer = (t) => ({ tickets: t });
+  const { dir, ids: [a, b, c] } = await coordinated({ tickets: {} });
+  const config = JSON.parse(readFileSync(join(dir, '.dibber/config.json'), 'utf8'));
+  const say = (v) => {
+    config.coordinator.status = [process.execPath, '-e', `process.stdout.write(${JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v))})`, '<ids>'];
+    writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify(config));
+  };
+  say(answer({ [a]: { state: 'ready', closed: false, reason: '' }, [b]: { state: 'run\u001b[31mning', closed: false, reason: 'held by\nbering' }, [c]: { state: 'merged', closed: true, reason: '' } }));
+  const rows = JSON.parse((await dibber(dir, 'list', '--all', '--json')).stdout);
+  const of = (id) => rows.find((r) => r.id === id);
+  assert.equal(of(a).ready, true);
+  assert.equal(of(b).ready, false);
+  assert.deepEqual(of(b).coordinator, { state: 'run [31mning', closed: false, reason: 'held by bering' });
+  assert.equal(of(c).closed, true);
+  const open = JSON.parse((await dibber(dir, 'list', '--json')).stdout).map((r) => r.id);
+  assert.ok(open.includes(a) && open.includes(b) && !open.includes(c));
+  assert.deepEqual(JSON.parse((await dibber(dir, 'list', '--ready', '--json')).stdout).filter((r) => r.status === 'orchestrator').map((r) => r.id), [a]);
+  const offline = await dibber(dir, 'list', '--offline');
+  assert.match(offline.stdout, /Coordinated \(3\)/);
+  // A bad answer is said, and the tickets stay coordinated.
+  for (const bad of ['not json', '{}', JSON.stringify(answer([]))]) {
+    say(bad);
+    const r = await dibber(dir, 'list');
+    assert.equal(r.code, 0);
+    assert.match(r.stderr, /coordinator/);
+    assert.match(r.stdout, /Coordinated \(3\)/);
+  }
+  // A value of the wrong shape is no answer for that ticket.
+  say(answer({ [a]: { state: 'ready', closed: 'no' }, [b]: null, [c]: 'ready' }));
+  assert.match((await dibber(dir, 'list')).stdout, /Coordinated \(3\)/);
+  config.coordinator.status = ['/nonexistent-command'];
+  writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify(config));
+  assert.match((await dibber(dir, 'list')).stderr, /did not answer/);
+});
+
+test('a dependency on a coordinated ticket holds until the coordinator says it is closed (DIB-35)', async () => {
+  const { dir, ids: [a] } = await coordinated({ tickets: {} });
+  const own = JSON.parse((await dibber(dir, 'new', '--offline', '--title', 'Own', '--status', 'available', '--depends-on', a, '--json')).stdout).id;
+  assert.match((await dibber(dir, 'claim', own)).stderr, /waits on/);
+  const config = JSON.parse(readFileSync(join(dir, '.dibber/config.json'), 'utf8'));
+  config.coordinator.status = [process.execPath, '-e', `process.stdout.write(JSON.stringify({ tickets: { [process.argv[1]]: { state: 'merged', closed: true } } }))`];
+  writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify(config));
+  assert.equal((await dibber(dir, 'claim', own)).code, 0);
+});
+
+test('migrate --to-orchestrator converts live tickets only, one line each (DIB-35)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'M');
+  assert.match((await dibber(dir, 'migrate', '--to-orchestrator')).stderr, /needs a `coordinator`/);
+  const made = {};
+  for (const s of ['available', 'in-progress', 'in-review', 'deprioritized', 'done', 'withdrawn']) {
+    const id = JSON.parse((await dibber(dir, 'new', '--title', s, '--json')).stdout).id;
+    if (s !== 'available') await dibber(dir, 'set', id, s);
+    made[s] = id;
+  }
+  writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify({ store: 'tickets', prefix: 'M', coordinator: { next: ['x'] } }));
+  const file = (id) => join(dir, 'tickets', `${id}.md`);
+  const before = Object.fromEntries(Object.values(made).map((id) => [id, readFileSync(file(id), 'utf8')]));
+  assert.equal((await dibber(dir, 'migrate', '--to-orchestrator')).code, 0);
+  for (const [s, id] of Object.entries(made)) {
+    const now = readFileSync(file(id), 'utf8');
+    if (['done', 'withdrawn'].includes(s)) assert.equal(now, before[id]);
+    else assert.equal(now, before[id].replace(`status: ${s}`, 'status: orchestrator'));
+  }
+  assert.equal((await dibber(dir, 'check')).code, 0);
+  assert.match((await dibber(dir, 'migrate', '--to-orchestrator')).stdout, /No migration needed/);
+});

@@ -1,7 +1,7 @@
 ---
 id: DIB-35
 title: "DIB-35 — A coordinated store's tickets say status: orchestrator, and Dibber asks the coordinator where they stand"
-status: available
+status: in-review
 depends_on: []
 order: 162
 tags: [spec, coordinator]
@@ -47,3 +47,5 @@ A status that says "ask the coordinator" removes the second copy.
 ## Status
 
 _filed 2026-11-28._
+
+_2026-12-01: built; publishing is left._

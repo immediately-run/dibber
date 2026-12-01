@@ -24,13 +24,18 @@ Usage: dibber <command> [options]        (every command takes --json and --root 
                                    files out
   check [--strict]                 check the store against the Dibber spec; --strict fails
                                    on warnings too
-  list [--ready] [--status S] [--all]
-                                   the overview: what is ready, in progress and waiting
+  list [--ready] [--status S] [--all] [--offline]
+                                   the overview: what is ready, in progress and waiting;
+                                   --offline does not ask the coordinator
   new --title "…" [--why "…"] [--what "…"] [--criterion "…"]… [--depends-on ID,…]
       [--id ID] [--offline] [--body-file PATH] [--field KEY=VALUE]…
       [--parent ID] [--tags a,b] [--project P] [--order N] [--brief "…"] [--mdx]
-                                   file a ticket with the next free id
-  migrate                          update legacy page markers and custom types in place
+      [--status S]
+                                   file a ticket with the next free id; its status is
+                                   orchestrator with a coordinator, else available
+  migrate [--to-orchestrator]      update legacy page markers and custom types in place;
+                                   --to-orchestrator hands a coordinated store's live
+                                   tickets to the coordinator
   intake github <issue.json>       file a quoted GitHub issue report
   import github|linear|jira <export> [--source-url URL]
                                    import tickets from a local export
@@ -83,6 +88,7 @@ function formatList(rows) {
     ['In review', (r) => r.status === 'in-review'],
     ['Waiting', (r) => r.status === 'available' && !r.ready],
     ['Parked', (r) => r.status === 'deprioritized'],
+    ['Coordinated', (r) => r.status === 'orchestrator' && !r.ready && !r.closed],
     ['Closed', (r) => r.closed],
   ];
   const out = [];
@@ -94,7 +100,8 @@ function formatList(rows) {
       const extra = [];
       if (r.assignee) extra.push(`@${r.assignee}`);
       if (label === 'Waiting') extra.push(`waits on ${r.waits.map((w) => `${w.id} (${w.why})`).join(', ')}`);
-      if (label === 'Closed') extra.push(r.status);
+      if (label === 'Coordinated') extra.push(r.coordinator ? [r.coordinator.state, r.coordinator.reason].filter(Boolean).join(': ') : 'coordinated');
+      if (label === 'Closed') extra.push(r.coordinator?.state ?? r.status);
       out.push(`  ${r.title}${extra.length ? `  — ${extra.join('; ')}` : ''}`);
     }
     out.push('');
@@ -136,21 +143,21 @@ export async function run(argv, { cwd = process.cwd(), interactive = true } = {}
       }
       code = errors.length || (flags.strict && warnings.length) ? 1 : 0;
     } else if (cmd === 'list') {
-      const rows = listTickets(root, { ready: flags.ready, status: flags.status, closed: flags.all });
+      const rows = listTickets(root, { ready: flags.ready, status: flags.status, closed: flags.all, offline: flags.offline, onError: (m) => stderr.push(`dibber: ${m}`) });
       if (flags.json) json(rows);
       else stdout.push(formatList(rows));
     } else if (cmd === 'new') {
       const r = newTicket(root, {
         id: flags.id, offline: flags.offline, fields: flags.field,
         bodyFile: flags['body-file'] === undefined ? undefined : resolve(cwd, flags['body-file']),
-        title: flags.title, why: flags.why, what: flags.what, criteria: flags.criterion ?? [],
+        status: flags.status, title: flags.title, why: flags.why, what: flags.what, criteria: flags.criterion ?? [],
         dependsOn: csv(flags['depends-on']), parent: flags.parent, tags: csv(flags.tags), project: flags.project,
         order: flags.order, brief: flags.brief, description: flags.description, assignee: flags.assignee, mdx: flags.mdx,
       });
       if (flags.json) json(r);
       else stdout.push(`filed ${r.id}: ${r.file}${r.offline ? ' (offline allocation)' : ''}`);
     } else if (cmd === 'migrate') {
-      const updated = migrateStore(root);
+      const updated = migrateStore(root, { toOrchestrator: flags['to-orchestrator'] });
       if (flags.json) json({ updated });
       else stdout.push(updated.length ? updated.map((path) => `migrated ${path}`).join('\n') : 'No migration needed.');
     } else if (cmd === 'intake') {

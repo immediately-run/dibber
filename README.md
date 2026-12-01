@@ -88,13 +88,18 @@ configure its allocator in `.dibber/config.json`:
 ```json
 {
   "coordinator": {
-    "next": ["npx", "@immediately-run/baton", "tickets", "next", "ticket-<prefix>"]
+    "next": ["npx", "@immediately-run/baton", "tickets", "next", "ticket-<prefix>"],
+    "status": ["npx", "@immediately-run/baton", "tickets", "status", "<ids>", "--coordinator"]
   }
 }
 ```
 
 `new` runs that command directly and takes the decimal number from its last line.
-Use `--offline` for local allocation when the coordinator is unavailable. Commit
+Use `--offline` for local allocation when the coordinator is unavailable. With a coordinator,
+new tickets say `status: orchestrator`: their progress and closure are its record.
+`list` runs `coordinator.status`, if it is set, to show where they stand (`--offline` does
+not), and `claim`, `done` and the live statuses are refused. Both commands run code the
+repository names, so use them in repositories you trust. Commit
 ticket changes through your usual Git workflow.
 
 ## Install the skills in your agent
