@@ -9,8 +9,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Document, parseDocument, visit } from 'yaml';
-import { readStore, splitFrontmatter, rel, LIVE, CLOSED, STATUSES, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
+import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
 import { checkStore, TICKET_SCHEMA } from './check.mjs';
+import { coordinatorStates } from './coordinator.mjs';
 
 export class Refusal extends Error {}
 
@@ -179,6 +180,10 @@ export function newTicket(root, opts) {
       throw new Refusal(`cannot read --body-file: ${error.message}`);
     }
   }
+  const coordinated = hasCoordinator(store.settings);
+  const initial = opts.status ?? (coordinated ? COORDINATED : 'available');
+  if (![...LIVE, COORDINATED].includes(initial)) throw new Refusal(`a new ticket's status is one of ${[...LIVE, COORDINATED].join(', ')}`);
+  if (initial === COORDINATED && !coordinated) throw new Refusal(`\`${COORDINATED}\` needs a \`coordinator\` in .dibber/config.json`);
   const id = allocateTicketId(root, store, opts);
   const dependsOn = asList(opts.dependsOn);
   for (const d of dependsOn) {
@@ -186,7 +191,7 @@ export function newTicket(root, opts) {
     if (ID_RE.test(d) && !store.tickets.some((t) => t.meta.id === d)) throw new Refusal(`\`depends_on\` names \`${d}\`, which is not a ticket in this store`);
   }
   if (opts.parent && !store.tickets.some((t) => t.meta.id === opts.parent)) throw new Refusal(`\`parent\` names \`${opts.parent}\`, which is not a ticket in this store`);
-  let meta = { id, title: `${id} — ${opts.title}`, status: 'available' };
+  let meta = { id, title: `${id} — ${opts.title}`, status: initial };
   if (opts.description) meta.description = opts.description;
   meta.depends_on = dependsOn;
   if (opts.parent) meta.parent = opts.parent;
@@ -237,9 +242,17 @@ export function findTicket(store, id) {
  *  ticket that replaced it ([DIB-20](../tickets/DIB-20.md)). */
 export const SATISFIES_DEPENDENCY = ['done', 'superseded'];
 
-/** Ready: live, available, and every local dependency done or superseded (R-DIB-8). */
-export function readiness(store, t) {
+/**
+ * Ready: live, available, and every local dependency done or superseded (R-DIB-8). A coordinated
+ * ticket is ready only when `states`, the coordinator's answers, say so; a dependency on one
+ * holds until they say it is closed.
+ */
+export function readiness(store, t, states = new Map()) {
   const waits = [];
+  if (t.meta.status === COORDINATED) {
+    const s = states.get(t.meta.id);
+    return { ready: s !== undefined && !s.closed && s.state === 'ready', waits };
+  }
   for (const d of asList(t.meta.depends_on)) {
     if (QUALIFIED_RE.test(d)) {
       waits.push({ id: d, why: 'in another repository' });
@@ -247,7 +260,10 @@ export function readiness(store, t) {
     }
     const dep = store.tickets.find((x) => x.meta.id === d);
     if (!dep) waits.push({ id: d, why: 'not found' });
-    else if (!SATISFIES_DEPENDENCY.includes(dep.meta.status)) waits.push({ id: d, why: dep.meta.status });
+    else if (dep.meta.status === COORDINATED) {
+      const s = states.get(d);
+      if (!s?.closed) waits.push({ id: d, why: s?.state ?? 'coordinated' });
+    } else if (!SATISFIES_DEPENDENCY.includes(dep.meta.status)) waits.push({ id: d, why: dep.meta.status });
   }
   return { ready: t.meta.status === 'available' && waits.length === 0, waits };
 }
@@ -292,6 +308,9 @@ export function setStatus(root, id, status, opts = {}) {
   const store = readStore(root);
   const t = findTicket(store, id);
   if (t.closed) throw new Refusal(`\`${id}\` is closed (\`${t.meta.status}\`); file a new ticket instead of reopening it`);
+  if (t.meta.status === COORDINATED && status !== undefined && status !== COORDINATED && !CLOSED_WITHDRAWN.includes(status)) {
+    throw new Refusal(`\`${id}\` is coordinated: its progress and closure are the coordinator's to record. The store may still say ${CLOSED_WITHDRAWN.join(', ')}`);
+  }
   const parts = splitFrontmatter(t.text);
   const doc = parts.doc;
   const { fields } = extensionFields(store, opts.fields, true);
@@ -314,11 +333,19 @@ export function setStatus(root, id, status, opts = {}) {
   return { id, file: t.file, status: status ?? t.meta.status };
 }
 
+/** Of `ids`, or of the whole store, the coordinated tickets' ids. */
+function coordinatedIds(store, ids = null) {
+  return store.tickets
+    .filter((t) => t.meta.status === COORDINATED && ID_RE.test(String(t.meta.id)) && (ids === null || ids.includes(t.meta.id)))
+    .map((t) => t.meta.id);
+}
+
 /** Claim: available → in-progress, with an advisory assignee. Refuses a ticket that is not ready. */
 export function claim(root, id, opts = {}) {
   const store = readStore(root);
   const t = findTicket(store, id);
-  const { ready, waits } = readiness(store, t);
+  if (t.meta.status === COORDINATED) throw new Refusal(`\`${id}\` is coordinated; claim it through the coordinator`);
+  const { ready, waits } = readiness(store, t, coordinatorStates(root, store, coordinatedIds(store, asList(t.meta.depends_on))).states);
   if (!ready && !opts.force) {
     if (t.meta.status !== 'available') throw new Refusal(`\`${id}\` is \`${t.meta.status}\`, not available`);
     throw new Refusal(`\`${id}\` waits on ${waits.map((w) => `${w.id} (${w.why})`).join(', ')}; pass --force to claim it anyway`);
@@ -330,11 +357,14 @@ export function claim(root, id, opts = {}) {
 /** The overview: every ticket with its readiness, in reading order. */
 export function listTickets(root, filter = {}) {
   const store = readStore(root);
+  const { states, error } = filter.offline ? { states: new Map(), error: null } : coordinatorStates(root, store, coordinatedIds(store));
+  if (error) filter.onError?.(error);
+  const closedNow = (t) => t.closed || (t.meta.status === COORDINATED && states.get(t.meta.id)?.closed === true);
   const rows = store.tickets
-    .filter((t) => (filter.closed ? true : !t.closed))
+    .filter((t) => (filter.closed ? true : !closedNow(t)))
     .sort(byOrderThenId)
     .map((t) => {
-      const { ready, waits } = readiness(store, t);
+      const { ready, waits } = readiness(store, t, states);
       return {
         id: t.meta.id,
         title: String(t.meta.title ?? ''),
@@ -347,7 +377,8 @@ export function listTickets(root, filter = {}) {
         tags: asList(t.meta.tags),
         order: t.meta.order ?? null,
         file: t.file,
-        closed: t.closed,
+        closed: closedNow(t),
+        ...(t.meta.status === COORDINATED && { coordinator: states.get(t.meta.id) ?? null }),
       };
     });
   return rows.filter((r) => (!filter.ready || r.ready) && (!filter.status || r.status === filter.status));

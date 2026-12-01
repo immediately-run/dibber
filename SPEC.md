@@ -75,6 +75,16 @@ ticket file.
     `.dibber/config.json` as an executable followed by its arguments. The writer runs it
     from the repository root, expands `<prefix>` in each argument, and takes the decimal
     number from the final line of stdout. An explicit offline mode uses local allocation.
+    It may also configure `coordinator.status`, an executable and its arguments that say where
+    tickets stand. A reader runs it from the repository root with one argument per ticket id,
+    in place of an argument `<ids>` or else at the end. It prints one JSON object:
+    `{"tickets": {"<id>": {"state": "<word>", "closed": <boolean>, "reason": "<one line>"}}}`.
+    `state` is the coordinator's own word, and `ready` is the one a reader gives a meaning to:
+    the coordinator would hand the ticket out now. `closed` says the coordinator finished it.
+    A ticket the answer leaves out has no known state. The answer is data: a reader shows it
+    and takes nothing else from it. Both commands run code the repository names, so a reader
+    runs them only in a repository its user trusts, and always offers a way not to
+    (`dibber list --offline`).
   - **Across repositories.** `<repository>:<id>` (`baton:B-111`) names a ticket in another
     repository's store; an unqualified id is always the store's own. What a repository name
     resolves to is the reader's configuration.
@@ -89,7 +99,7 @@ ticket file.
   |---|---|---|
   | `id` | an id ([R-DIB-4](#2-ids)) | the ticket; the file is named after it |
   | `title` | text | its title, conventionally `<id> — <what>` |
-  | `status` | a status ([R-DIB-6](#3-frontmatter)) | live, done or withdrawn |
+  | `status` | a status ([R-DIB-6](#3-frontmatter)) | live, coordinated, done or withdrawn |
   | `description` | text | one paragraph, what and why, for a list or a search |
   | `depends_on` | a list of ids, local or qualified | tickets this one waits for: it is ready only once each is done or superseded ([R-DIB-8](#4-relations)) |
   | `parent` | a local id | the ticket this one is a child of ([R-DIB-8](#4-relations)) |
@@ -111,16 +121,23 @@ ticket file.
 
 - **R-DIB-6 (status).** `status` is the store's word on where the ticket stands, for people and
   for readers that keep no state of their own. Importers translate source tracker statuses to
-  these canonical values. Its values, in three classes:
+  these canonical values. Its values, in four classes:
 
   | Class | Values |
   |---|---|
   | live | `available` (ready to be taken), `in-progress`, `in-review`, `deprioritized` |
+  | coordinated | `orchestrator` (live; its progress is a coordinator's record) |
   | closed, done | `done` |
   | closed, withdrawn | `withdrawn`, `superseded` (another ticket replaces it), `deferred` (not now, maybe never) |
 
   A coordinator that tracks a ticket's progress itself may weigh `status` as evidence rather than
   take it as its own record; how it does is the coordinator's to specify.
+
+  **`orchestrator`** says to ask the coordinator. It is valid only in a store whose
+  `.dibber/config.json` names a coordinator ([R-DIB-4](#2-ids)).
+  - It stays when the coordinator finishes the ticket: closure is then the coordinator's
+    record alone, and no tool writes `done` or a live status over it.
+  - Withdrawal stays the store's word: `withdrawn`, `superseded` or `deferred` may replace it.
 
 ## 4. Relations
 
@@ -132,7 +149,9 @@ ticket file.
 - **R-DIB-8 (dependencies and children).** `depends_on` is the ticket's whole list of waits on
   other tickets: a dependency written only in prose is one no reader can see. A ticket is ready
   when it is `available` and every ticket it depends on is `done` or `superseded`: a superseded
-  ticket's work goes on in the ticket that replaced it, so it no longer holds anyone. A
+  ticket's work goes on in the ticket that replaced it, so it no longer holds anyone. A ticket
+  that is `orchestrator` is ready only when its coordinator says so, and is never ready to a reader
+  that cannot ask; a dependency on one holds until the coordinator says it is closed. A
   `withdrawn` or `deferred` dependency still holds the ticket, since nothing did that work; drop
   it from `depends_on`, or depend on what replaced it. A dependency on
   another repository's ticket is a qualified id; `parent` is always local. A ticket is a child of
@@ -196,6 +215,9 @@ record.
 
 During active development, this specification changes in place. A change that breaks
 existing stores ships with a `dibber migrate` step.
+
+A coordinated store moves to `orchestrator` with `dibber migrate --to-orchestrator`, which
+changes the status line of every live ticket and leaves closed ones alone.
 
 Run `dibber migrate` to replace old page markers such as `kind: project` on files without
 a status. The migration changes them to `page: project`. It moves a ticket's custom

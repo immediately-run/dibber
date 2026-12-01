@@ -21,6 +21,8 @@ that changes the theme, reloads the page, and checks the result.
 
 ## Start simple
 
+- **`orchestrator`** means a coordinator such as Baton keeps where the ticket
+  stands. Ask it, or run `dibber list`. Claim and finish the ticket through it.
 - **`available`** means the ticket is open for someone to take. If it has
   prerequisites, it becomes ready when those tickets are done or superseded.
 - **`in-progress`** means someone has started. Ask your agent to work the ticket,

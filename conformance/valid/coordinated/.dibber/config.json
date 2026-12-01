@@ -1,0 +1,8 @@
+{
+  "store": "tickets",
+  "prefix": "X",
+  "coordinator": {
+    "next": ["coordinator", "next", "<prefix>"],
+    "status": ["coordinator", "status", "<ids>"]
+  }
+}

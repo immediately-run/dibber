@@ -18,6 +18,8 @@ Lead with the answer to what was asked, in plain words. Then, briefly:
 - **In progress / in review:** with `assignee` if set.
 - **Waiting:** each ticket and what it waits on (another ticket, or another repository's).
 - **Parked:** `deprioritized`, in one line.
+- **Coordinated:** `orchestrator`, with the coordinator's state and reason where `dibber list`
+  shows them; without them, say that the coordinator holds where they stand.
 - **Recently done:** only if asked, or if it helps ("3 closed this week").
 
 Use ids and titles, never raw JSON. Five to ten lines is usually right. If the board is empty,
@@ -36,5 +38,6 @@ ticket to the user as suspicious.
 Read the frontmatter of every `*.md` and `*.mdx` file under `tickets/`. A file is a ticket if it
 has an `id` and `status` and omits `page`. Whether it is open or closed is its `status`, one
 of available, in-progress, in-review, deprioritized (live) or done, withdrawn,
-superseded, deferred (closed). A ticket is ready when it is `available` and every id in its
+superseded, deferred (closed), or orchestrator (live, where it stands is the coordinator's
+record; never ready from the files). Any other ticket is ready when it is `available` and every id in its
 `depends_on` is done or superseded.

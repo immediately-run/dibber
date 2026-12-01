@@ -16,7 +16,10 @@ Every command takes `--json`.
    waiting and on what (`dibber list`), and stop.
 2. **Read the whole ticket file**, then the code it touches. If the ticket is unclear or seems
    wrong, ask the user before building. Don't guess.
-3. **Claim it:** `dibber claim <id>`. This sets `in-progress` and names the user's git identity
+3. **Claim it:** a ticket that says `status: orchestrator` is claimed, finished and closed
+   through the repository's coordinator (such as Baton), never with `dibber claim` or `done`:
+   follow the repository's own instructions for it, and if there are none, ask. Otherwise:
+   `dibber claim <id>`. This sets `in-progress` and names the user's git identity
    as `assignee`. A claim is a note to people, not a lock.
 4. **Do the work** on a branch, as you would for any request. Keep to the ticket's scope. If
    you find more work, file it as a new ticket (the `dibber-new-ticket` skill) rather than
