@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/immediately-run/dibber/ticket.schema.json",
-  "title": "Dibber 1 — ticket frontmatter",
+  "$id": "https://raw.githubusercontent.com/immediately-run/dibber/spec-v1.0/ticket.schema.json",
+  "title": "Dibber 1.0 — ticket frontmatter",
   "description": "The frontmatter every Dibber ticket satisfies (SPEC.md R-DIB-3, R-DIB-5). Keys this schema does not name are allowed: they belong to a repository or a tool. A store may add a stricter item.schema.json of its own.",
   "type": "object",
   "definitions": {

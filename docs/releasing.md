@@ -53,3 +53,30 @@ the `next` dist-tag instead of `latest`.
 
 If the tag doesn't match the version, the job fails before publishing and says which is which.
 `node scripts/check-release.mjs` runs the same check locally.
+
+## Releasing a spec version
+
+The specification has its own version, `MAJOR.MINOR` (R-DIB-15), separate from the npm
+package's. A pull request that changes a rule also:
+
+1. Bumps the version: the major for a change that breaks existing stores, and the minor for an
+   addition that leaves every valid store valid. A wording fix that changes no rule bumps
+   nothing.
+2. Updates, in the same pull request: `SPEC_VERSION` in `src/store.mjs`, the `**Version:**` line
+   at the top of `SPEC.md`, the `$id` and `title` of `ticket.schema.json` and
+   `config.schema.json`, this repository's `.dibber/config.json`, and the starter
+   `template/.dibber/config.json`. `test/spec-version.test.mjs` fails until they agree.
+3. Adds an entry at the top of `SPEC_HISTORY.md`: the version, the date, and the rules it added,
+   changed or retired.
+4. For a major version, ships the `dibber migrate` step that moves a store to it.
+
+Once the pull request is merged, tag the merge commit and push the tag, so the version's text
+and schemas have a fixed URL:
+
+```sh
+git tag spec-v1.1 <merge commit>
+git push origin spec-v1.1
+```
+
+A release of the npm package can carry several spec versions or none. A release whose
+`SPEC_VERSION` changed says so in its notes.

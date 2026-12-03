@@ -7,7 +7,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, wr
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Refusal, nextId, today } from './tickets.mjs';
-import { readStore } from './store.mjs';
+import { readStore, SPEC_VERSION } from './store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = join(HERE, '..');
@@ -141,7 +141,7 @@ export function init(root, opts = {}) {
   if (opts.ids !== undefined && !['numeric', 'random'].includes(opts.ids)) throw new Refusal('--ids must be numeric or random');
 
   const configPath = join(root, '.dibber', 'config.json');
-  const defaults = { store: storeRel, prefix, ...(opts.ids && { ids: opts.ids }) };
+  const defaults = { store: storeRel, prefix, spec: SPEC_VERSION, ...(opts.ids && { ids: opts.ids }) };
   let config = defaults;
   if (existsSync(configPath)) {
     try { config = { ...config, ...JSON.parse(readFileSync(configPath, 'utf8')) }; } catch {}

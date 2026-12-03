@@ -23,6 +23,7 @@
     "ticket.schema.json",
     "config.schema.json",
     "SPEC.md",
+    "SPEC_HISTORY.md",
     "NOTICE"
   ],
   "engines": {

@@ -18,7 +18,7 @@ repository, which you and the person both read. The same steps are on
    Ask the person only if there's no obvious one.
 3. Run `npx -y @immediately-run/dibber init --yes --prefix APP`, using your prefix. It adds:
    - `tickets/`, where each ticket is one `.md` file;
-   - `.dibber/config.json`, with the store folder and the prefix;
+   - `.dibber/config.json`, with the store folder, the prefix and the spec version it follows;
    - a section in `AGENTS.md`, and a `CLAUDE.md` that points to it;
    - four skills, `dibber-new-ticket`, `dibber-work-ticket`, `dibber-overview` and `dibber-triage-issues`, in
      `.agents/skills/` (Codex, opencode, Antigravity) and `.claude/skills/` (Claude Code);

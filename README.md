@@ -85,7 +85,7 @@ keeps working.
 
 - [`SPEC.md`](SPEC.md) — the format, rule by rule (`R-DIB-n`).
 - [`config.schema.json`](config.schema.json) — the schema of a repository's optional
-  `.dibber/config.json` (the store's folder and id prefix).
+  `.dibber/config.json` (the store's folder, id prefix and spec version).
 - [`ticket.schema.json`](ticket.schema.json) — the JSON Schema every ticket's frontmatter
   satisfies. A repository can add a stricter schema of its own.
 - [`skills/`](skills/), [`bin/`](bin/), [`src/`](src/) — optional tooling: the `dibber`
@@ -153,8 +153,11 @@ renders ticket stores as a wiki with a read-only board. See the [format's Reader
 
 ## Changing the format
 
-By pull request against `SPEC.md`. During active development, changes apply in place.
-Breaking changes ship with a migration. See [Versions](SPEC.md#versions).
+By pull request against `SPEC.md`. The spec has its own version, `MAJOR.MINOR`, separate from
+the `dibber` command's. A store can say which version it follows, with `spec` in
+`.dibber/config.json`, and `dibber check` holds it to that version. A change that breaks
+existing stores is a new major version and ships with a `dibber migrate` step. See
+[Versions](SPEC.md#versions) and [the history](SPEC_HISTORY.md).
 
 ## Licence
 

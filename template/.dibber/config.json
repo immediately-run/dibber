@@ -1,4 +1,5 @@
 {
   "store": "tickets",
-  "prefix": "APP"
+  "prefix": "APP",
+  "spec": "1.0"
 }

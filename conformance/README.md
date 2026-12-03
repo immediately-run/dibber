@@ -1,6 +1,6 @@
 # Conformance fixtures
 
-Small example stores that show what Dibber 1 accepts and what it rejects. A tool that reads or
+Small example stores that show what the Dibber specification accepts and what it rejects. A tool that reads or
 writes Dibber runs them to show it reads the format the way the spec says.
 
 Each folder under `valid/` and `invalid/` is a repository root: a store (`tickets/`, or the

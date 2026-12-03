@@ -1,0 +1,16 @@
+# Dibber specification history
+
+Every version of [the Dibber specification](SPEC.md), newest first. Each version's text is
+pinned by its git tag, `spec-v<version>`. How versions are numbered is
+[R-DIB-15](SPEC.md#versions).
+
+## 1.0 — 2026-12-03
+
+The first numbered version: the specification as it stood when versions began. Before it, the
+text changed in place, and the tickets that changed it are its record: DIB-1 to DIB-36 in
+[`tickets/`](tickets/).
+
+- **Rules:** R-DIB-1 to R-DIB-15.
+- **Added at 1.0:** R-DIB-15 (versions), the `spec` key in `.dibber/config.json` (R-DIB-14),
+  and the rule that `id` and `status` are each written on one line (R-DIB-5).
+- **Tag:** `spec-v1.0`.

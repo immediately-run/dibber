@@ -1,10 +1,12 @@
 ---
 id: DIB-38
 title: DIB-38 — Version the Dibber spec
-status: available
+status: done
 description: SPEC.md gets a version number of its own, a store can say which version it follows, dibber check holds the store to it, and each version has a history entry and a pinned tag.
 depends_on: []
 tags: [spec]
+assignee: Claude
+updated: 2026-12-03
 ---
 
 **Brief:** the owner, 2026-12-03: we need a way to version the Dibber spec.
@@ -39,12 +41,16 @@ Alternatives for the owner: date versions (`2026-12-03`, as the MCP spec uses) i
 
 ### Exit criteria
 
-- [ ] SPEC.md's header states `1.0` (or the decided scheme) and its Versions section states the rules for bumping
-- [ ] `SPEC_HISTORY.md` exists with the `1.0` entry
-- [ ] `config.schema.json` accepts `spec`, and `dibber init` writes it
-- [ ] CLI tests: `dibber check` errors on a store a major version behind and names `dibber migrate`; warns on a newer version; passes on the current one and on a store without the key
-- [ ] `npm test` passes
+- [x] SPEC.md's header states `1.0` (or the decided scheme) and its Versions section states the rules for bumping
+- [x] `SPEC_HISTORY.md` exists with the `1.0` entry
+- [x] `config.schema.json` accepts `spec`, and `dibber init` writes it
+- [x] CLI tests: `dibber check` errors on a store a major version behind and names `dibber migrate`; warns on a newer version; passes on the current one and on a store without the key
+- [x] `npm test` passes
 
 ## Status
 
 _filed 2026-12-03._
+
+_2026-12-03: claimed by Claude._
+
+_2026-12-03: Owner accepted the proposal as written, 2026-12-03: MAJOR.MINOR independent of the CLI, an optional spec key in .dibber/config.json, SPEC_HISTORY.md, and a spec-v tag per version. Built: R-DIB-15 and the spec key in R-DIB-14; SPEC.md at 1.0; SPEC_HISTORY.md; schemas' $id pinned to spec-v1.0; SPEC_VERSION in src/store.mjs; check errors a major version behind (naming dibber migrate) and warns on a newer one; migrate brings an older spec up; init and the template write spec 1.0; docs/releasing.md says how to release a version. Left: tag spec-v1.0 on the merge commit once this merges._

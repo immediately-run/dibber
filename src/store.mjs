@@ -7,6 +7,10 @@ import { join, relative, sep, extname, basename } from 'node:path';
 import { parseDocument } from 'yaml';
 
 /** The statuses of R-DIB-6, by class. */
+// The specification version this reader implements (R-DIB-15, [DIB-38](../tickets/DIB-38.md)).
+// Bump it with SPEC.md's header, both schemas' $id and SPEC_HISTORY.md: a test keeps them in step.
+export const SPEC_VERSION = '1.0';
+
 export const LIVE = ['available', 'in-progress', 'in-review', 'deprioritized'];
 /** Live, with its progress in the coordinator's record (R-DIB-6, [DIB-35](../tickets/DIB-35.md)). */
 export const COORDINATED = 'orchestrator';
