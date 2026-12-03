@@ -81,7 +81,9 @@ test('skills that read the store start from the live tickets', () => {
 
 test("the skills' status grep lists exactly the tickets dibber list lists", () => {
   const block = skillText('dibber-overview').match(/```sh\n(grep -rm1[\s\S]*?)```/)[1];
-  const files = block.replace(/\s*\|\s*xargs[\s\S]*$/, '');
+  // Drop the last stage and its line continuation: dash, CI's sh, reads a trailing `\` as an argument.
+  const files = block.replace(/\s*\\?\s*\|\s*xargs[\s\S]*$/, '');
+  assert.doesNotMatch(files, /\\\s*$/);
   const out = execFileSync('sh', ['-c', files], { cwd: ROOT, encoding: 'utf8' });
   const grepped = out.split('\n').filter(Boolean).map((f) => f.replace(/^.*\//, '').replace(/\.mdx?$/, '')).sort();
   const listed = JSON.parse(execFileSync('node', ['bin/dibber.mjs', 'list', '--json', '--offline'], { cwd: ROOT, encoding: 'utf8' })).map((t) => t.id).sort();
