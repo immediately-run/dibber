@@ -2,6 +2,8 @@
 
 **Git as your issue tracker. An open format built on Markdown.**
 
+[Docs](https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs) · [Spec](SPEC.md) · [Board](https://immediately.run/present/github/immediately-run/dibber/main/bundle/tickets/) · [Website](https://immediately-run.github.io/dibber/)
+
 Dibber is a format for keeping a project's tickets in its own
 repository: one Markdown file per ticket, YAML frontmatter for its fields, the body for the
 record of the work, and a status that says when it's closed. No server, no database, no tool
@@ -36,7 +38,7 @@ Dibber is in active development, and its work is tracked in Dibber itself. The
 [board](https://immediately.run/present/github/immediately-run/dibber/main/bundle/tickets/)
 shows every ticket by status — what is ready, in progress and in review, and what is done —
 read straight from `tickets/`. The
-[docs wiki](https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs/)
+[docs wiki](https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs)
 shows the guides in [`docs/`](docs/) the same way.
 
 ## This repository is an example
