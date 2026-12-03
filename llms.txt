@@ -12,6 +12,7 @@
 - [Ticket schema](https://raw.githubusercontent.com/immediately-run/dibber/main/ticket.schema.json): JSON Schema for a ticket's frontmatter
 - [Config schema](https://raw.githubusercontent.com/immediately-run/dibber/main/config.schema.json): JSON Schema for `.dibber/config.json`
 - [Checking tickets in CI](https://raw.githubusercontent.com/immediately-run/dibber/main/docs/checking.md): `dibber check`, the GitHub Action and the pre-commit hook
+- [A field of your own: where a ticket stands](https://raw.githubusercontent.com/immediately-run/dibber/main/docs/current-state-field.md): add a one-line `next` field to your store's schema so an agent reading a ticket's first lines sees where the work stands
 
 ## Optional
 

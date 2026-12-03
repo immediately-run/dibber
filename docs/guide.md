@@ -1,3 +1,10 @@
+---
+title: "Your first ticket in ten minutes"
+description: "Write a ticket, learn the statuses, and map the words you know from Jira, Linear and GitHub Issues."
+order: 10
+tags: [start]
+---
+
 # Your first ticket in ten minutes
 
 A ticket is a Markdown file that records a piece of work. It gives you and your
@@ -65,4 +72,4 @@ coordinator such as [Baton](https://github.com/immediately-run/baton) when
 several agents work at once, a team shares the queue, or work goes to several
 model providers. Baton coordinates claims, and the tickets stay in the same format.
 
-See the [Dibber specification](../SPEC.md) for the complete format.
+See the [Dibber specification](https://github.com/immediately-run/dibber/blob/main/SPEC.md) for the complete format.

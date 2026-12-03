@@ -1,3 +1,10 @@
+---
+title: "Triage GitHub issues"
+description: "Turn outside GitHub reports into quoted Dibber tickets, one issue or a labelled queue."
+order: 60
+tags: [use]
+---
+
 # Triage GitHub issues
 
 Tell your agent to triage an issue URL or a queue of new issues with

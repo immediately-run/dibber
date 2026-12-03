@@ -1,7 +1,14 @@
+---
+title: "Checking tickets on every push"
+description: "dibber check as a gate: what it reports, the GitHub Action, the pre-commit hook and a store's own rules."
+order: 30
+tags: [use]
+---
+
 # Checking tickets on every push
 
 `dibber check` reads every ticket in the store and reports anything that breaks the
-[Dibber spec](../SPEC.md): a missing title, an unknown status, a file not named after its id,
+[Dibber spec](https://github.com/immediately-run/dibber/blob/main/SPEC.md): a missing title, an unknown status, a file not named after its id,
 a dependency on a ticket that doesn't exist. Each problem names the rule, the file
 and what to do.
 
@@ -47,3 +54,5 @@ repos:
 
 A store can add stricter rules of its own, such as required keys or allowed values, in
 `tickets/item.schema.json`. `dibber check` applies it to every ticket (R-DIB-3).
+[Keep where a ticket stands at the top](current-state-field.md) walks through one: a field
+that says, in one line near the top, where the work stands.

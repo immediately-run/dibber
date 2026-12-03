@@ -1,7 +1,14 @@
+---
+title: "Releasing the dibber command"
+description: "How a GitHub Release publishes the dibber package to npm, for maintainers."
+order: 90
+tags: [maintainers]
+---
+
 # Releasing the dibber command
 
 Publishing a GitHub Release publishes `@immediately-run/dibber` to npm. The `publish` job in
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the tests, checks that the
+[`.github/workflows/ci.yml`](https://github.com/immediately-run/dibber/blob/main/.github/workflows/ci.yml) runs the tests, checks that the
 release tag matches the version, and runs `npm publish`. It uses npm
 [trusted publishing](https://docs.npmjs.com/trusted-publishers): GitHub proves to npm which
 repository and workflow are asking, so no npm token is stored in this repository or its

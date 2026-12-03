@@ -1,0 +1,40 @@
+---
+title: Dibber
+site: Dibber docs
+logo: dibber-icon.webp
+description: How to keep a project's tickets as Markdown files in its own git repository, with Dibber's format, command and agent skills.
+nav: Docs
+order: 0
+tags: [home]
+render: safe
+---
+
+Dibber keeps a project's tickets in its own git repository: one Markdown file per ticket, YAML
+frontmatter for its fields, and the body for the record of the work. A closed ticket keeps its
+file. No server or database is needed, and no tool either. The `dibber` command and the agent
+skills are optional helpers.
+
+This wiki is the repository's `docs/` folder. The format itself is
+[the specification](https://github.com/immediately-run/dibber/blob/main/SPEC.md), and Dibber's
+own work is on [its board](https://immediately.run/present/github/immediately-run/dibber/main/bundle/tickets/).
+
+## Start here
+
+- [Your first ticket in ten minutes](guide.md): write a ticket, learn the statuses, and map the
+  words you know from Jira, Linear and GitHub Issues.
+- [Set up Dibber in a repository](install.md): the steps a coding agent follows to set Dibber
+  up: `dibber init`, the skills, and the first check.
+
+## Using Dibber
+
+- [Checking tickets on every push](checking.md): `dibber check` as a gate in GitHub Actions or
+  pre-commit, and a store's own rules in `item.schema.json`.
+- [Keep where a ticket stands at the top](current-state-field.md): add a one-line field of your
+  own so an agent reading a ticket's first lines sees where the work stands.
+- [Move tickets into Dibber](migrating.md): import from GitHub Issues, Linear or Jira exports.
+- [Triage GitHub issues](triage.md): turn outside reports into quoted tickets.
+
+## For maintainers
+
+- [Releasing the dibber command](releasing.md): how a GitHub Release publishes the package to
+  npm.
