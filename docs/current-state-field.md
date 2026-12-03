@@ -73,9 +73,8 @@ dibber set APP-4 --field 'next="Toggle works and is stored; the reload test fail
 `--field` reads its value as YAML, so quote any value with `: ` or `#` in it. Without the
 quotes, `next=Started: reading the code` is read as a map, and the schema refuses it.
 
-`set` keeps the field where it is in the frontmatter, and adds a new one after the existing
-keys. `dibber new --field` currently writes declared keys above `id`; move the line under
-`description` by hand until [DIB-40](https://github.com/immediately-run/dibber/blob/main/tickets/DIB-40.md) fixes the order.
+`dibber new` writes the field after Dibber's own keys, so `id`, `title` and `status` still lead
+the frontmatter. `set` keeps the field where it is, and adds a new one after the existing keys.
 
 ## 3. Keep it honest
 

@@ -307,7 +307,9 @@ test('new and set use the conformance store schema for full tickets (DIB-33)', a
   const file = join(dir, 'tickets', `${id}.md`);
   const original = readFileSync(file, 'utf8');
   assert.ok(original.endsWith(document));
-  assert.ok(original.startsWith('---\npriority: high\n'));
+  // Dibber's keys lead; the store's own follow (DIB-40).
+  assert.ok(original.startsWith(`---\nid: ${id}\ntitle: ${id} — Complete\nstatus: available\n`), original);
+  assert.match(original, /\nrepos: \[org\/repo\]\npriority: high\n/);
   assert.equal((await dibber(dir, 'set', id, '--field', 'priority=medium')).code, 0);
   const updated = readFileSync(file, 'utf8');
   assert.ok(updated.endsWith(document));
@@ -579,4 +581,16 @@ test('migrate --to-orchestrator converts live tickets only, one line each (DIB-3
   }
   assert.equal((await dibber(dir, 'check')).code, 0);
   assert.match((await dibber(dir, 'migrate', '--to-orchestrator')).stdout, /No migration needed/);
+});
+
+test('new writes a store schema that lists id in the schema\'s own key order (DIB-33, DIB-40)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'APP', '--no-agents', '--no-immediately-run');
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({
+    type: 'object',
+    properties: { id: {}, priority: { enum: ['high', 'low'] }, title: {}, status: {} },
+  }));
+  assert.equal((await dibber(dir, 'new', '--title', 'Ordered', '--field', 'priority=high')).code, 0);
+  const text = readFileSync(join(dir, 'tickets', 'APP-2.md'), 'utf8');
+  assert.ok(text.startsWith('---\nid: APP-2\npriority: high\ntitle: APP-2 — Ordered\nstatus: available\n'), text);
 });
