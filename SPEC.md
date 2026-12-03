@@ -115,6 +115,10 @@ ticket file.
 
   A store can define its own `priority` in `item.schema.json`. The shared queue rank is `order`.
 
+  `id` and `status` are each written on one line of the frontmatter, as plain values
+  (`status: done`), so a tool that reads lines, such as `grep`, can find them without a YAML
+  parser.
+
   **Other keys.** A key that only one tool gives a meaning to (a coordinator's workflow name, a
   wiki's layout) is that tool's, documented in its own specification. Dibber does not list them,
   and a reader that does not know one ignores it.
