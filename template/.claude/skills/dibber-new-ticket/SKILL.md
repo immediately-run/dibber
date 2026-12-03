@@ -13,7 +13,8 @@ https://github.com/immediately-run/dibber/blob/main/SPEC.md
 ## Steps
 
 1. **Understand the request.** Ask only for what you cannot work out from the conversation and
-   the code. One question at most, and none if the intent is clear.
+   the code. One question at most, and none if the intent is clear. If it may already be filed,
+   look among the live tickets (`dibber list --json`), not the whole store.
 2. **Write it to be done by someone else**, possibly another agent session with no memory of
    this one:
    - **Title:** what to do, short and imperative: "Add a dark mode toggle".
@@ -48,7 +49,16 @@ https://github.com/immediately-run/dibber/blob/main/SPEC.md
 ## Without the command-line tool
 
 Write `tickets/<ID>.md` yourself. The id is the store's prefix and one more than the highest
-number in `tickets/`, at any depth, closed tickets included. In a store whose
+number in `tickets/`, at any depth, closed tickets included. Read it from the file names
+(`find tickets -name 'APP-*.md*'`), never by opening the files. To check that the work isn't
+filed already, read the live tickets' titles only:
+
+```sh
+grep -rm1 --include='*.md' --include='*.mdx' '^status:' tickets/ \
+  | grep -E ':status: *"?(available|in-progress|in-review|deprioritized|orchestrator)"? *$' \
+  | cut -d: -f1 \
+  | xargs grep -hm1 '^title:'
+``` In a store whose
 `.dibber/config.json` names a coordinator, take the number from it and write
 `status: orchestrator`. Use this shape, then run `dibber check` if you can:
 
