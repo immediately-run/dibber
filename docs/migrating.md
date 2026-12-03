@@ -1,3 +1,10 @@
+---
+title: "Move tickets into Dibber"
+description: "Import issues from GitHub, Linear or Jira exports into a Dibber store."
+order: 50
+tags: [use]
+---
+
 # Move tickets into Dibber
 
 Initialize Dibber in your repository and work on a branch. Export the issues

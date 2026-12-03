@@ -13,8 +13,12 @@ Every command takes `--json`.
 
 1. **Choose.** If the user named a ticket, use it. Otherwise run `dibber list --ready --json`
    and take the first one: lowest `order`, then lowest id. If nothing is ready, say what is
-   waiting and on what (`dibber list`), and stop.
-2. **Read the whole ticket file**, then the code it touches. If the ticket is unclear or seems
+   waiting and on what (`dibber list`), and stop. Without the command-line tool, choose from
+   the live tickets only (see the end of this skill). Never read the store's files one by one:
+   most of them are usually closed.
+2. **Read the whole ticket file**, then the code it touches. Read only this ticket: for each
+   ticket in its `depends_on`, its `status:` line is enough
+   (`grep -m1 '^status:' tickets/APP-3.md`). If the ticket is unclear or seems
    wrong, ask the user before building. Don't guess.
 3. **Claim it:** a ticket that says `status: orchestrator` is claimed, finished and closed
    through the repository's coordinator (such as Baton), never with `dibber claim` or `done`:
@@ -77,6 +81,20 @@ Every command takes `--json`.
   coordinator that holds real claims. Don't improvise locks in ticket files.
 
 ## Without the command-line tool
+
+To choose, list the live tickets from each file's first `status:` line, so closed tickets never
+reach your context:
+
+```sh
+grep -rm1 --include='*.md' --include='*.mdx' '^status:' tickets/ \
+  | grep -E ':status: *"?(available|in-progress|in-review|deprioritized|orchestrator)"? *$' \
+  | cut -d: -f1 \
+  | xargs awk 'FNR == 1 { fm = 0 } /^---[ \t]*$/ { fm++; next } fm == 1 { print FILENAME ": " $0 }'
+```
+
+Use the store's folder from `.dibber/config.json` in place of `tickets/` if it names one. A
+ticket is ready when it is `available` and each id in its `depends_on` has `status: done` or
+`superseded` (`grep -m1 '^status:'` on that ticket's file).
 
 Edit the frontmatter yourself: `status: in-progress` and `assignee: <name>` to claim, and
 `status: done` to close. Never move or rename the file. Always add a dated line under

@@ -14,12 +14,30 @@ call dibs on a piece of work — though making the dibs stick, one holder at a t
 coordinator such as [Baton](https://github.com/immediately-run/baton): a file in git can say who
 is on it, but cannot stop two people writing their names at once.
 
+## Light on your agent's context
+
+A coding agent pays for every line it reads. Dibber keeps that to what the agent needs:
+
+- **One ticket, one file.** Working on a ticket means opening that ticket, not a long shared
+  list or other tickets' history.
+- **Finished work stays out of the way.** A closed ticket keeps its file, so links to it never
+  break. But `dibber list` and the agent skills skip closed tickets, so an agent asking "what's
+  next?" sees only open work. In a project that has been running for a while, that is a small
+  part of the folder.
+- **Works without the tool.** Each ticket states its status on one line at the top, so a plain
+  `grep` finds the open tickets even where `dibber` isn't installed.
+
+If you're coming from Backlog.md or a similar tool because past tickets keep filling your
+agent's context, this is the difference you'll notice.
+
 ## Status
 
 Dibber is in active development, and its work is tracked in Dibber itself. The
 [board](https://immediately.run/present/github/immediately-run/dibber/main/bundle/tickets/)
 shows every ticket by status — what is ready, in progress and in review, and what is done —
-read straight from `tickets/`.
+read straight from `tickets/`. The
+[docs wiki](https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs/)
+shows the guides in [`docs/`](docs/) the same way.
 
 ## This repository is an example
 
@@ -80,7 +98,9 @@ Use `dibber new --title "…"` to file a ticket. Point `--body-file PATH` at a c
 Markdown body. Dibber adds a filing entry if the body has no `## Status` section.
 Repeat `--field KEY=VALUE` to supply declared fields, with YAML values for lists
 and maps. `dibber set ID --field KEY=VALUE` updates fields declared by the store's
-`item.schema.json`. You can also give `set` a status.
+`item.schema.json`. You can also give `set` a status. For a worked example, see
+[Keep where a ticket stands at the top](docs/current-state-field.md): a one-line field of your
+own that tells an agent reading a ticket's first lines where the work stands.
 
 If another tool reserved the ID, pass `dibber new --id ID`. A trusted repository can
 configure its allocator in `.dibber/config.json`:

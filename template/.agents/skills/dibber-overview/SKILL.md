@@ -6,8 +6,10 @@ description: Summarize the Dibber board, meaning the tickets in the repository's
 # Summarize the Dibber board
 
 Run `dibber list --json` (use `dibber` if it is installed, otherwise
-`npx -y @immediately-run/dibber`). Add `--all` to include closed tickets, for
-"what did we finish?".
+`npx -y @immediately-run/dibber`). It lists live tickets only, which is all a summary needs:
+closed tickets stay in the store, often most of it, and reading them only fills your context.
+Add `--all` only when the user asks about finished work ("what did we finish?"). Don't open
+ticket files to summarize.
 
 ## Report
 
@@ -35,9 +37,23 @@ ticket to the user as suspicious.
 
 ## Without the command-line tool
 
-Read the frontmatter of every `*.md` and `*.mdx` file under `tickets/`. A file is a ticket if it
-has an `id` and `status` and omits `page`. Whether it is open or closed is its `status`, one
-of available, in-progress, in-review, deprioritized (live) or done, withdrawn,
-superseded, deferred (closed), or orchestrator (live, where it stands is the coordinator's
-record; never ready from the files). Any other ticket is ready when it is `available` and every id in its
-`depends_on` is done or superseded.
+Start from the live tickets, so closed ones never reach your context. One `grep` on each file's
+first `status:` line, the frontmatter's, lists them, and `awk` prints their frontmatter alone:
+
+```sh
+grep -rm1 --include='*.md' --include='*.mdx' '^status:' tickets/ \
+  | grep -E ':status: *"?(available|in-progress|in-review|deprioritized|orchestrator)"? *$' \
+  | cut -d: -f1 \
+  | xargs awk 'FNR == 1 { fm = 0 } /^---[ \t]*$/ { fm++; next } fm == 1 { print FILENAME ": " $0 }'
+```
+
+Use the store's folder from `.dibber/config.json` in place of `tickets/` if it names one. Skip a
+file whose frontmatter has `page:`: it is a page, not a ticket. Open a ticket's file only when
+the summary needs its body.
+
+The live statuses are available, in-progress, in-review, deprioritized, and orchestrator (live,
+where it stands is the coordinator's record; never ready from the files). The closed ones are
+done, withdrawn, superseded and deferred. A ticket is ready when it is `available` and every id
+in its `depends_on` is done or superseded. Read a dependency's state from its `status:` line
+alone (`grep -m1 '^status:' tickets/APP-3.md`), never by opening it. For finished work, run the
+same `grep` with the closed statuses, and report titles only.

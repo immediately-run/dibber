@@ -1,9 +1,16 @@
+---
+title: "Set up Dibber in a repository"
+description: "Step-by-step setup for a coding agent: init, the agent skills, and the first check."
+order: 20
+tags: [start]
+---
+
 # Set up Dibber in a repository
 
 For a coding agent whose person asked it to set up Dibber: tickets as plain Markdown files in the
 repository, which you and the person both read. The same steps are on
 <https://immediately-run.github.io/dibber/#agents>. This page is the install step of
-[DIB-22](../tickets/DIB-22.md).
+[DIB-22](https://github.com/immediately-run/dibber/blob/main/tickets/DIB-22.md).
 
 1. Check that Node.js 18 or later is installed (`node --version`). If it isn't, tell the person
    and stop.
@@ -36,4 +43,4 @@ repository, which you and the person both read. The same steps are on
 - **Dibber alone is for one person and their agent.** Several agents in parallel, or a team:
   that's when to add [Baton](https://github.com/immediately-run/baton).
 
-The format is in [SPEC.md](../SPEC.md).
+The format is in [SPEC.md](https://github.com/immediately-run/dibber/blob/main/SPEC.md).

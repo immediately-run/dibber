@@ -65,3 +65,28 @@ test('documented plugin installs resolve to the published manifests (DIB-23)', (
   assert.equal(resolve(ROOT, entry.source), ROOT);
   assert.ok(existsSync(join(ROOT, claude.icon)));
 });
+
+// Skills read the live tickets first, so closed ones stay out of an agent's context ([DIB-39](../tickets/DIB-39.md)).
+const skillText = (name) => readFileSync(join(ROOT, 'skills', name, 'SKILL.md'), 'utf8');
+const LIVE_GREP = /grep -rm1 --include='\*\.md' --include='\*\.mdx' '\^status:' tickets\/ \\\n {2}\| grep -E ':status: \*"\?\(available\|in-progress\|in-review\|deprioritized\|orchestrator\)"\? \*\$' \\\n {2}\| cut -d: -f1/;
+
+test('skills that read the store start from the live tickets', () => {
+  for (const name of ['dibber-new-ticket', 'dibber-overview', 'dibber-work-ticket']) {
+    const text = skillText(name);
+    assert.match(text, /dibber list/, `${name} names dibber list`);
+    assert.match(text, LIVE_GREP, `${name} gives the status grep for working without the CLI`);
+    assert.doesNotMatch(text, /frontmatter of every/i, `${name} reads every file`);
+  }
+});
+
+test("the skills' status grep lists exactly the tickets dibber list lists", () => {
+  const block = skillText('dibber-overview').match(/```sh\n(grep -rm1[\s\S]*?)```/)[1];
+  // Drop the last stage and its line continuation: dash, CI's sh, reads a trailing `\` as an argument.
+  const files = block.replace(/\s*\\?\s*\|\s*xargs[\s\S]*$/, '');
+  assert.doesNotMatch(files, /\\\s*$/);
+  const out = execFileSync('sh', ['-c', files], { cwd: ROOT, encoding: 'utf8' });
+  const grepped = out.split('\n').filter(Boolean).map((f) => f.replace(/^.*\//, '').replace(/\.mdx?$/, '')).sort();
+  const listed = JSON.parse(execFileSync('node', ['bin/dibber.mjs', 'list', '--json', '--offline'], { cwd: ROOT, encoding: 'utf8' })).map((t) => t.id).sort();
+  assert.ok(listed.length > 0);
+  assert.deepEqual(grepped, listed);
+});
