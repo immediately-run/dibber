@@ -1,11 +1,13 @@
 ---
 id: DIB-37
 title: DIB-37 — Publish docs/ as a Grove wiki on immediately.run
-status: in-progress
+status: done
 description: docs/ opens on immediately.run as a Grove wiki, with a home page and every guide in reading order, while each page stays plain Markdown at its current path for GitHub and raw fetches.
 depends_on: []
 tags: [docs, immediately-run]
 assignee: Claude
+prs: [https://github.com/immediately-run/dibber/pull/44]
+updated: 2026-12-03
 ---
 
 **Brief:** the owner, 2026-12-03: the Dibber docs as a Grove wiki, a new bundle in this repository, including the current-state field page.
@@ -31,9 +33,9 @@ ties them together: no home page, no order, and no way to browse them the way th
 
 ### Exit criteria
 
-- [ ] `npm test` passes, including a docs test: every page under `docs/` has a `title` and a `description`, `home.mdx` links every page, and no relative link leaves `docs/`
-- [ ] `docs/immediately.run.json` names `open-wiki`, as Baton's `docs/immediately.run.json` does
-- [ ] the wiki opens at https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs/ once merged (needs a browser)
+- [x] `npm test` passes, including a docs test: every page under `docs/` has a `title` and a `description`, `home.mdx` links every page, and no relative link leaves `docs/`
+- [x] `docs/immediately.run.json` names `open-wiki`, as Baton's `docs/immediately.run.json` does
+- [x] the wiki opens at https://immediately.run/present/github/immediately-run/dibber/main/bundle/docs/ once merged (needs a browser)
 
 ## Status
 
@@ -42,3 +44,5 @@ _filed 2026-12-03._
 _2026-12-03: claimed by Claude._
 
 _2026-12-03: Built: docs/immediately.run.json (open-wiki), docs/home.mdx, frontmatter on every page, out-of-bundle links as GitHub URLs, and a docs test for all three. The README links the wiki; llms.txt stays raw-files-only (site.test). Left: opening the wiki on immediately.run once merged (needs a browser)._
+
+_2026-12-03: Opened in Chrome on immediately.run at main 7f474a4: the home page, every page and the links between them render, and frontmatter titles and tags show on each page. Found, all in Grove or the platform and not in this bundle: the sidebar labels a .md page by file name until that page has been opened (baton's spec wiki shows the same), sorts by file name and ignores order, and fenced code blocks have no box and overflow the column, https://github.com/immediately-run/dibber/pull/44._
