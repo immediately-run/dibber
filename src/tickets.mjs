@@ -150,8 +150,12 @@ function extensionFields(store, entries, readerOnly = false) {
   return { fields, keys: Object.keys(schema?.properties ?? {}) };
 }
 
+// A store schema that lists `id` orders the whole frontmatter (DIB-33). One that declares only
+// its own keys puts them after Dibber's, so `id`, `title` and `status` lead ([DIB-40](../tickets/DIB-40.md)).
 function orderFields(meta, keys) {
-  return Object.fromEntries([...new Set([...keys, ...Object.keys(meta)])]
+  const dibber = Object.keys(meta).filter((key) => Object.hasOwn(TICKET_SCHEMA.properties, key));
+  const order = keys.includes('id') ? keys : [...dibber, ...keys];
+  return Object.fromEntries([...new Set([...order, ...Object.keys(meta)])]
     .filter((key) => Object.hasOwn(meta, key)).map((key) => [key, meta[key]]));
 }
 
