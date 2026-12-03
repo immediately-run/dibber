@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../src/cli.mjs';
-import { checkStore } from '../src/check.mjs';
+import { checkStore, SPEC_VERSION } from '../src/check.mjs';
 
 function repo(name = 'recipe-app') {
   const dir = join(mkdtempSync(join(tmpdir(), 'dibber-')), name);
@@ -27,7 +27,7 @@ test('init --yes in an empty repository: check passes and list shows the first t
   const r = await dibber(dir, 'init', '--yes');
   assert.equal(r.code, 0, r.stderr);
   assert.ok(existsSync(join(dir, '.dibber', 'config.json')));
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.dibber', 'config.json'), 'utf8')), { store: 'tickets', prefix: 'RA' });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.dibber', 'config.json'), 'utf8')), { store: 'tickets', prefix: 'RA', spec: '1.0' });
   const c = await dibber(dir, 'check');
   assert.equal(c.code, 0);
   assert.match(c.stdout, /tickets\/: 1 ticket, no problems/);
@@ -593,4 +593,43 @@ test('new writes a store schema that lists id in the schema\'s own key order (DI
   assert.equal((await dibber(dir, 'new', '--title', 'Ordered', '--field', 'priority=high')).code, 0);
   const text = readFileSync(join(dir, 'tickets', 'APP-2.md'), 'utf8');
   assert.ok(text.startsWith('---\nid: APP-2\npriority: high\ntitle: APP-2 — Ordered\nstatus: available\n'), text);
+});
+
+// R-DIB-15: a store says which version it follows ([DIB-38](../tickets/DIB-38.md)).
+test('check holds a store to the spec version it names, and migrate brings an old one up', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'APP', '--no-agents', '--no-immediately-run');
+  const configPath = join(dir, '.dibber', 'config.json');
+  const setSpec = (spec) => {
+    const config = JSON.parse(readFileSync(configPath, 'utf8'));
+    if (spec === undefined) delete config.spec; else config.spec = spec;
+    writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n');
+  };
+  const rules = (list) => list.map((p) => p.rule);
+
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).spec, SPEC_VERSION);
+  assert.deepEqual(checkStore(dir).errors, []);
+
+  setSpec(undefined);
+  assert.deepEqual(checkStore(dir).errors, []);
+  assert.deepEqual(rules(checkStore(dir).warnings).filter((r) => r === 'R-DIB-15'), []);
+
+  const [major, minor] = SPEC_VERSION.split('.').map(Number);
+  for (const newer of [`${major}.${minor + 1}`, `${major + 1}.0`]) {
+    setSpec(newer);
+    const { errors, warnings } = checkStore(dir);
+    assert.deepEqual(errors, [], newer);
+    assert.match(warnings.find((w) => w.rule === 'R-DIB-15')?.message ?? '', /update dibber/, newer);
+  }
+
+  setSpec('v1');
+  assert.ok(rules(checkStore(dir).errors).includes('R-DIB-14'));
+
+  setSpec(`${major - 1}.9`);
+  const behind = checkStore(dir).errors.find((e) => e.rule === 'R-DIB-15');
+  assert.match(behind?.message ?? '', /dibber migrate/);
+  const r = await dibber(dir, 'migrate');
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).spec, SPEC_VERSION);
+  assert.deepEqual(checkStore(dir).errors, []);
 });

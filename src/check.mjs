@@ -1,4 +1,4 @@
-// check.mjs — judge a store against Dibber 1: every rule that can be checked from the files.
+// check.mjs — judge a store against the Dibber spec (SPEC_VERSION): every rule that can be checked from the files.
 // Tickets: [DIB-6](../tickets/DIB-6.md), [DIB-5](../tickets/DIB-5.md), [DIB-24](../tickets/DIB-24.md).
 // Each problem names the rule it breaks (R-DIB-n), the file, and what to do, in plain words.
 //
@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { SKILL_HOMES, skillInstallProblem } from './init.mjs';
-import { readStore, rel, CLOSED, STATUSES, COORDINATED, hasCoordinator, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
+import { SPEC_VERSION, readStore, rel, CLOSED, STATUSES, COORDINATED, hasCoordinator, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const legacyPageKind = (meta) =>
@@ -19,6 +19,9 @@ export const legacyPageKind = (meta) =>
 
 export const TICKET_SCHEMA = JSON.parse(readFileSync(join(HERE, '..', 'ticket.schema.json'), 'utf8'));
 const CONFIG_SCHEMA = JSON.parse(readFileSync(join(HERE, '..', 'config.schema.json'), 'utf8'));
+
+export { SPEC_VERSION };
+const parseVersion = (v) => v.split('.').map(Number);
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validateTicket = ajv.compile(TICKET_SCHEMA);
@@ -51,6 +54,15 @@ export function checkStore(root) {
     if (settings.error) err('R-DIB-14', file, settings.error);
     else if (!validateConfig(settings.raw)) {
       for (const e of validateConfig.errors) err('R-DIB-14', file, describeSchemaError(e));
+    } else if (settings.raw.spec !== undefined) {
+      // R-DIB-15: the store is held to the version it names.
+      const [major, minor] = parseVersion(settings.raw.spec);
+      const [ownMajor, ownMinor] = parseVersion(SPEC_VERSION);
+      if (major < ownMajor) {
+        err('R-DIB-15', file, `the store follows Dibber spec ${settings.raw.spec}, a major version behind ${SPEC_VERSION}: run \`dibber migrate\` to move it`);
+      } else if (major > ownMajor || (major === ownMajor && minor > ownMinor)) {
+        warn('R-DIB-15', file, `the store follows Dibber spec ${settings.raw.spec}, newer than the ${SPEC_VERSION} this dibber knows: update dibber`);
+      }
     }
   }
   if (!store.exists) {

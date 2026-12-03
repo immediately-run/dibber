@@ -1,7 +1,8 @@
 // Upgrade a store in place while preserving ticket paths and bodies ([DIB-27](../tickets/DIB-27.md)).
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { checkStore, legacyPageKind, TICKET_SCHEMA } from './check.mjs';
-import { splitFrontmatter, readStore, LIVE, COORDINATED, hasCoordinator } from './store.mjs';
+import { splitFrontmatter, readStore, LIVE, COORDINATED, hasCoordinator, SPEC_VERSION } from './store.mjs';
 import { Refusal } from './tickets.mjs';
 
 // Only the status line changes, so a large store's migration reads as one line a ticket.
@@ -19,6 +20,12 @@ function toOrchestrator(store) {
     return { entry, text };
   });
 }
+
+const olderThan = (a, b) => {
+  const [am, an] = a.split('.').map(Number);
+  const [bm, bn] = b.split('.').map(Number);
+  return am < bm || (am === bm && an < bn);
+};
 
 export function migrateStore(root, opts = {}) {
   const store = readStore(root);
@@ -40,6 +47,15 @@ export function migrateStore(root, opts = {}) {
       doc.delete('type');
     } else continue;
     updates.push({ entry, text: `---\n${doc.toString({ lineWidth: 0 })}---\n${body}` });
+  }
+
+  // R-DIB-15: a migrated store follows this reader's version ([DIB-38](../tickets/DIB-38.md)).
+  const { settings } = store;
+  if (!opts.toOrchestrator && settings.path && !settings.error && typeof settings.raw?.spec === 'string' &&
+      /^[0-9]+\.[0-9]+$/.test(settings.raw.spec) && olderThan(settings.raw.spec, SPEC_VERSION)) {
+    const text = readFileSync(settings.path, 'utf8');
+    const entry = { path: settings.path, text, file: relative(root, settings.path) };
+    updates.push({ entry, text: JSON.stringify({ ...settings.raw, spec: SPEC_VERSION }, null, 2) + '\n' });
   }
 
   if (!updates.length) return [];

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/immediately-run/dibber/config.schema.json",
-  "title": "Dibber 1 — repository settings (.dibber/config.json)",
+  "$id": "https://raw.githubusercontent.com/immediately-run/dibber/spec-v1.0/config.schema.json",
+  "title": "Dibber 1.0 — repository settings (.dibber/config.json)",
   "description": "A repository's Dibber settings (SPEC.md R-DIB-14). Keys this schema does not name are allowed: they belong to a tool.",
   "type": "object",
   "properties": {
@@ -16,6 +16,11 @@
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9]*$",
       "description": "The id prefix (R-DIB-4): letters and digits, starting with a letter, without the dash."
+    },
+    "spec": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "The version of the Dibber specification the store follows, MAJOR.MINOR (R-DIB-15). Without it, a reader reads the store against its own version."
     },
     "ids": {
       "enum": ["numeric", "random"],

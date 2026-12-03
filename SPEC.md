@@ -1,6 +1,6 @@
 # Dibber — the git-native ticket format
 
-**Version:** Dibber 1 · **Status:** current
+**Version:** 1.0 · **Status:** current · **History:** [SPEC_HISTORY.md](SPEC_HISTORY.md)
 
 **Dibber** is a way of keeping tickets in a git repository: one Markdown file per ticket, its
 frontmatter the ticket's fields, its body the record of the work, and a closed ticket kept where
@@ -15,7 +15,8 @@ ticket, where it stands in a workflow, how many times a step ran. A coordinator 
 keeps them itself ([Coordination state](#coordination-state)).
 
 **How to read this page.** The rules are numbered `R-DIB-n` and cited by id; an id is never
-reused. The page states the current version only. Tools that read the format are listed under
+reused. The page states the current version only ([Versions](#versions)); what changed between
+versions is in [SPEC_HISTORY.md](SPEC_HISTORY.md). Tools that read the format are listed under
 [Readers](#readers); none of them owns it.
 
 ## Dibber alone, or with a coordinator
@@ -52,8 +53,9 @@ ticket file.
   satisfy as well.
 - **R-DIB-14 (the repository's settings).** A repository may keep Dibber's settings in
   `.dibber/config.json` at its root, satisfying [`config.schema.json`](config.schema.json):
-  `store`, the store's folder relative to the root (default `tickets`), and `prefix`, the id
-  prefix ([R-DIB-4](#2-ids)). A reader takes both from there when the file exists. Without it,
+  `store`, the store's folder relative to the root (default `tickets`), `prefix`, the id
+  prefix ([R-DIB-4](#2-ids)), and `spec`, the version of this specification the store follows
+  ([R-DIB-15](#versions)). A reader takes both from there when the file exists. Without it,
   the store is `tickets/` and the prefix is the one the store's ids share. A coordinator's own
   settings may name them too, but never disagree with `.dibber/config.json`. `.dibber/` holds
   Dibber's per-repository files, and a reader ignores any file there and any key in
@@ -217,8 +219,21 @@ record.
 
 ## Versions
 
-During active development, this specification changes in place. A change that breaks
-existing stores ships with a `dibber migrate` step.
+- **R-DIB-15 (versions).** This specification has a version of its own, `MAJOR.MINOR`, separate
+  from the version of any tool that reads it. The page states the current version, and
+  [SPEC_HISTORY.md](SPEC_HISTORY.md) lists every version with its date and the rules it added,
+  changed or retired. Each version's text is pinned by the git tag `spec-v<MAJOR.MINOR>`.
+  - **Major:** a store that was valid becomes invalid, or reads differently. A major version
+    ships with a `dibber migrate` step that moves a store to it.
+  - **Minor:** an addition that leaves every valid store valid and read the same way, such as an
+    optional key, a convention or a warning.
+  - **Neither:** a wording fix that changes no rule.
+
+  A store says which version it follows with `spec` in `.dibber/config.json`
+  ([R-DIB-14](#1-the-store)). A reader holds the store to that version. A store whose major
+  version is older than the reader's must be migrated, and a store that names a newer version
+  than the reader knows asks for a newer reader. A store without `spec` is read against the
+  reader's version.
 
 A coordinated store moves to `orchestrator` with `dibber migrate --to-orchestrator`, which
 changes the status line of every live ticket and leaves closed ones alone.
