@@ -92,7 +92,9 @@ export function checkStore(root) {
   for (const b of store.broken) err('R-DIB-5', b.file, `the frontmatter is not valid YAML (${b.error})`);
 
   // Per ticket.
-  const prefixOK = settings.prefix && !settings.error && validateConfig(settings.raw ?? {});
+  // A coordinator allocates ids, so its store takes them as it gives them, whatever their prefix
+  // ([DIB-41](../tickets/DIB-41.md)).
+  const prefixOK = settings.prefix && !settings.error && validateConfig(settings.raw ?? {}) && !hasCoordinator(settings);
   for (const t of store.tickets) {
     const { meta, file } = t;
     const id = meta.id;

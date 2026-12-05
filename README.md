@@ -116,7 +116,10 @@ configure its allocator in `.dibber/config.json`:
 }
 ```
 
-`new` runs that command directly and takes the decimal number from its last line.
+`new` runs that command directly and reads its last line: a whole id (`B-483`), taken as it
+is, or a decimal number, which gets the store's prefix. The coordinator allocates ids, so a
+coordinated store takes them whatever their prefix, and `dibber check` does not compare them
+with `prefix`.
 Use `--offline` for local allocation when the coordinator is unavailable. With a coordinator,
 new tickets say `status: orchestrator`: their progress and closure are its record.
 `list` runs `coordinator.status`, if it is set, to show where they stand (`--offline` does

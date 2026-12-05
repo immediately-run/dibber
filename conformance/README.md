@@ -22,3 +22,8 @@ and other renderers.
 
 Dibber's own `npm test` runs every fixture through `dibber check`. Another reader can vendor
 this folder at a pinned commit and run its own reader over it.
+
+A coordinator allocates ids (R-DIB-4), so a store whose `.dibber/config.json` names one takes
+them as it gives them: `valid/coordinated-prefixes/` holds ids under several prefixes, while
+`invalid/prefix-mismatch/`, with no coordinator, is rejected for an id outside `prefix`
+(R-DIB-14).

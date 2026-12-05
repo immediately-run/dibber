@@ -54,9 +54,11 @@ export function storePrefix(store) {
   return best[0];
 }
 
-// Accept a coordinator's reservation only if it is a free id in this store ([DIB-33](../tickets/DIB-33.md)).
+// Accept a reservation only if it is a free id in this store ([DIB-33](../tickets/DIB-33.md)).
+// A coordinated store takes any well-formed id; others need the store's prefix ([DIB-41](../tickets/DIB-41.md)).
 function reservedId(root, store, id) {
-  if (!ID_RE.test(id) || id.split('-')[0] !== storePrefix(store)) {
+  if (!ID_RE.test(id)) throw new Refusal(`invalid reserved id \`${id}\``);
+  if (!hasCoordinator(store.settings) && id.split('-')[0] !== storePrefix(store)) {
     throw new Refusal(`invalid reserved id \`${id}\` for prefix \`${storePrefix(store)}\``);
   }
   if (store.tickets.some((t) => t.meta.id === id) || idsOnBranches(root, store.storeRel).includes(id)
@@ -81,9 +83,11 @@ function coordinatorId(root, store, coordinator) {
   } catch {
     throw new Refusal('the coordinator failed to allocate a ticket number; pass --offline to use local allocation');
   }
-  const number = output.trimEnd().split(/\r?\n/).at(-1).trim();
-  if (!/^[0-9]+$/.test(number)) throw new Refusal('the coordinator must print a decimal ticket number on its last line');
-  return reservedId(root, store, `${prefix}-${number}`);
+  // The last line is a whole id, taken as it is, or a bare number, which gets the prefix (DIB-41).
+  const last = output.trimEnd().split(/\r?\n/).at(-1).trim();
+  if (/^[0-9]+$/.test(last)) return reservedId(root, store, `${prefix}-${last}`);
+  if (ID_RE.test(last)) return reservedId(root, store, last);
+  throw new Refusal('the coordinator must print a ticket id or a decimal ticket number on its last line');
 }
 
 /** Allocate a free numeric or random id across the store and known branches ([DIB-26](../tickets/DIB-26.md)). */

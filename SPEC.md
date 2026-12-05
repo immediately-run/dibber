@@ -1,6 +1,6 @@
 # Dibber — the git-native ticket format
 
-**Version:** 1.0 · **Status:** current · **History:** [SPEC_HISTORY.md](SPEC_HISTORY.md)
+**Version:** 1.1 · **Status:** current · **History:** [SPEC_HISTORY.md](SPEC_HISTORY.md)
 
 **Dibber** is a way of keeping tickets in a git repository: one Markdown file per ticket, its
 frontmatter the ticket's fields, its body the record of the work, and a closed ticket kept where
@@ -56,7 +56,9 @@ ticket file.
   `store`, the store's folder relative to the root (default `tickets`), `prefix`, the id
   prefix ([R-DIB-4](#2-ids)), and `spec`, the version of this specification the store follows
   ([R-DIB-15](#versions)). A reader takes both from there when the file exists. Without it,
-  the store is `tickets/` and the prefix is the one the store's ids share. A coordinator's own
+  the store is `tickets/` and the prefix is the one the store's ids share. Every ticket's id uses
+  the prefix, unless `config.json` names a coordinator ([R-DIB-4](#2-ids)): the coordinator then
+  allocates ids, and the store takes them as it gives them, whatever their prefix. A coordinator's own
   settings may name them too, but never disagree with `.dibber/config.json`. `.dibber/` holds
   Dibber's per-repository files, and a reader ignores any file there and any key in
   `config.json` that it does not know.
@@ -75,8 +77,9 @@ ticket file.
     renumbers and updates every reference and header that names the old id.
   - **Coordinator.** A trusted repository may configure `coordinator.next` in
     `.dibber/config.json` as an executable followed by its arguments. The writer runs it
-    from the repository root, expands `<prefix>` in each argument, and takes the decimal
-    number from the final line of stdout. An explicit offline mode uses local allocation.
+    from the repository root, expands `<prefix>` in each argument, and reads the final line
+    of stdout: a whole id, which the writer takes as it is, or a decimal number, which gets the
+    prefix. An explicit offline mode uses local allocation.
     It may also configure `coordinator.status`, an executable and its arguments that say where
     tickets stand. A reader runs it from the repository root with one argument per ticket id,
     in place of an argument `<ids>` or else at the end. It prints one JSON object:
