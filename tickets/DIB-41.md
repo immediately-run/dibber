@@ -7,9 +7,10 @@ depends_on: []
 tags: [spec, tooling]
 assignee: Claude
 updated: 2026-12-05
+prs: [https://github.com/immediately-run/dibber/pull/48]
 ---
 
-**Brief:** the owner, 2026-12-05 (relayed in a session; a claim until the owner approves this PR): "When used with Baton, Dibber gets ticket IDs from baton (including prefix), and takes them as they are, accepting anything the baton server provides (regardless of prefix)."
+**Brief:** the owner, 2026-12-05 (relayed in a session; a claim until the owner approves this PR): "When used with Baton, Dibber gets ticket IDs from baton (including prefix), and takes [them] as they are, accepting anything the baton server provides (regardless of prefix)."
 **Spec:** R-DIB-4 (amends the Coordinator bullet), R-DIB-14 (amends), spec version 1.1 (R-DIB-15).
 **Depends on:** none.
 
@@ -53,3 +54,5 @@ _filed 2026-12-05._
 _2026-12-05: claimed by Claude._
 
 _2026-12-05: check skips the prefix comparison when .dibber/config.json names a coordinator; `coordinatorId` takes a whole id from the last line as it is and still prefixes a bare number; `reservedId` (also `new --id`) needs the prefix only in an uncoordinated store. R-DIB-4 and R-DIB-14 amended, spec 1.1 with a SPEC_HISTORY.md entry, a `valid/coordinated-prefixes` fixture and a CLI test. Baton's store, checked with this dibber: no errors (its 66 R3 ids were R-DIB-14 errors). The `spec-v1.1` tag and the npm release are the owner's._
+
+_2026-12-05: in-review, https://github.com/immediately-run/dibber/pull/48._
