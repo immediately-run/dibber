@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { SKILL_HOMES, skillInstallProblem } from './init.mjs';
-import { SPEC_VERSION, readStore, rel, CLOSED, STATUSES, COORDINATED, hasCoordinator, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
+import { SPEC_VERSION, readStore, rel, CLOSED, STATUSES, COORDINATED, hasCoordinator, takesAnyPrefix, ID_RE, QUALIFIED_RE, asList } from './store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const legacyPageKind = (meta) =>
@@ -92,7 +92,9 @@ export function checkStore(root) {
   for (const b of store.broken) err('R-DIB-5', b.file, `the frontmatter is not valid YAML (${b.error})`);
 
   // Per ticket.
-  const prefixOK = settings.prefix && !settings.error && validateConfig(settings.raw ?? {});
+  // A coordinator allocates ids, so its store takes them as it gives them, whatever their prefix
+  // ([DIB-41](../tickets/DIB-41.md)).
+  const prefixOK = settings.prefix && !settings.error && validateConfig(settings.raw ?? {}) && !takesAnyPrefix(settings);
   for (const t of store.tickets) {
     const { meta, file } = t;
     const id = meta.id;
