@@ -1,7 +1,7 @@
 ---
 id: DIB-41
 title: DIB-41 — A coordinated store takes ids as its coordinator gives them
-status: in-review
+status: done
 description: With a coordinator, dibber check stops comparing ids with prefix, and coordinator.next may print a whole id, which the writer takes as it is.
 depends_on: []
 tags: [spec, tooling]
@@ -58,3 +58,5 @@ _2026-12-05: check skips the prefix comparison when .dibber/config.json names a 
 _2026-12-05: in-review, https://github.com/immediately-run/dibber/pull/48._
 
 _2026-12-05: review fixes. A coordinated store that names `"spec": "1.0"` is held to its prefix (R-DIB-15); a writer refuses an id that differs from a taken one only in case; the prefix is computed only when the coordinator's line or argv needs it; R-DIB-4 and R-DIB-14 say how a store leaves its coordinator and that a coordinator's split id is taken as it is. The package goes to 0.6.0 for the release that carries this._
+
+_2026-12-05: done, https://github.com/immediately-run/dibber/pull/48._
