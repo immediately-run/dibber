@@ -56,3 +56,5 @@ _2026-12-05: claimed by Claude._
 _2026-12-05: check skips the prefix comparison when .dibber/config.json names a coordinator; `coordinatorId` takes a whole id from the last line as it is and still prefixes a bare number; `reservedId` (also `new --id`) needs the prefix only in an uncoordinated store. R-DIB-4 and R-DIB-14 amended, spec 1.1 with a SPEC_HISTORY.md entry, a `valid/coordinated-prefixes` fixture and a CLI test. Baton's store, checked with this dibber: no errors (its 66 R3 ids were R-DIB-14 errors). The `spec-v1.1` tag and the npm release are the owner's._
 
 _2026-12-05: in-review, https://github.com/immediately-run/dibber/pull/48._
+
+_2026-12-05: review fixes. A coordinated store that names `"spec": "1.0"` is held to its prefix (R-DIB-15); a writer refuses an id that differs from a taken one only in case; the prefix is computed only when the coordinator's line or argv needs it; R-DIB-4 and R-DIB-14 say how a store leaves its coordinator and that a coordinator's split id is taken as it is. The package goes to 0.6.0 for the release that carries this._

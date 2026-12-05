@@ -26,7 +26,8 @@ at a time, with the person as the only scheduler. Several runners, several peopl
 providers, budgets, retries) need a coordinator as well, such as
 [Baton](https://github.com/immediately-run/baton). The coordinator allocates ids, holds claims
 and runs the work, and the tickets stay Dibber: moving from one setup to the other changes no
-ticket file.
+ticket file (a store leaving a coordinator may need `prefix` dropped:
+[R-DIB-14](#1-the-store)).
 
 ## 1. The store
 
@@ -56,9 +57,11 @@ ticket file.
   `store`, the store's folder relative to the root (default `tickets`), `prefix`, the id
   prefix ([R-DIB-4](#2-ids)), and `spec`, the version of this specification the store follows
   ([R-DIB-15](#versions)). A reader takes both from there when the file exists. Without it,
-  the store is `tickets/` and the prefix is the one the store's ids share. Every ticket's id uses
-  the prefix, unless `config.json` names a coordinator ([R-DIB-4](#2-ids)): the coordinator then
-  allocates ids, and the store takes them as it gives them, whatever their prefix. A coordinator's own
+  the store is `tickets/` and the prefix is the one the store's ids share. When `config.json`
+  names a `prefix`, every ticket's id uses it, unless `config.json` also names a coordinator
+  ([R-DIB-4](#2-ids)): the coordinator then allocates ids, and the store takes them as it gives
+  them, whatever their prefix. Ids are never renamed, so a store holding ids under other prefixes
+  that leaves its coordinator drops `prefix` as well. A coordinator's own
   settings may name them too, but never disagree with `.dibber/config.json`. `.dibber/` holds
   Dibber's per-repository files, and a reader ignores any file there and any key in
   `config.json` that it does not know.
@@ -68,12 +71,15 @@ ticket file.
 - **R-DIB-4 (ids are never reused).** An id has a prefix of letters and digits starting
   with a letter, a dash, and either a decimal number or at least four lowercase base-36
   characters. An id is never reused or renamed, regardless of status. Readers also accept
-  legacy split ids such as `R3-51a` and `R3-274e1`. Writers do not allocate split ids.
+  legacy split ids such as `R3-51a` and `R3-274e1`. Dibber's own allocation never makes split
+  ids; an id a coordinator gives is taken as it is.
   - **Allocation.** Set `ids` in `.dibber/config.json` to `random` for random suffixes.
     They are checked against the store and known branches and need no renumbering.
     The default, `numeric`, uses the next number above the highest taken across the store
     and known branches when writing without a coordinator. When a coordinator is in use,
-    it allocates the number. If a numeric collision gets through, the second to merge
+    it allocates the id, or the number the prefix goes in front of. A writer refuses an id that
+    differs from a taken one only in case, since the two files collide on a case-insensitive
+    file system. If a numeric collision gets through, the second to merge
     renumbers and updates every reference and header that names the old id.
   - **Coordinator.** A trusted repository may configure `coordinator.next` in
     `.dibber/config.json` as an executable followed by its arguments. The writer runs it

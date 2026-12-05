@@ -313,11 +313,30 @@ test('a coordinated store takes ids as the coordinator gives them, whatever thei
   assert.match((await dibber(dir, 'new', '--title', 'Malformed')).stderr, /must print a ticket id or a decimal ticket number/);
   assert.match((await dibber(dir, 'new', '--title', 'Preallocated', '--id', 'OPS-9')).stdout, /OPS-9/);
   assert.match((await dibber(dir, 'new', '--title', 'Bad shape', '--id', 'ops_9')).stderr, /invalid reserved id/);
+  assert.match((await dibber(dir, 'new', '--title', 'Case only', '--id', 'other-7')).stderr, /already taken/);
+  configure('R3-51a');
+  assert.equal(JSON.parse((await dibber(dir, 'new', '--title', 'Legacy split', '--json')).stdout).id, 'R3-51a');
+  configure(' OPS-11\r');
+  assert.equal(JSON.parse((await dibber(dir, 'new', '--title', 'Padded', '--json')).stdout).id, 'OPS-11');
   const { errors } = checkStore(dir);
   assert.deepEqual(errors, []);
   writeFileSync(path, JSON.stringify(config));
   assert.match((await dibber(dir, 'new', '--title', 'Uncoordinated', '--id', 'OPS-10')).stderr, /invalid reserved id `OPS-10` for prefix `RA`/);
   assert.ok(checkStore(dir).errors.some((e) => e.rule === 'R-DIB-14' && /OTHER-7/.test(e.message)));
+  // A coordinated store that names spec 1.0 is held to 1.0: its ids use the prefix (R-DIB-15).
+  writeFileSync(path, JSON.stringify({ ...config, spec: '1.0', coordinator: { next: ['true'] } }));
+  assert.ok(checkStore(dir).errors.some((e) => e.rule === 'R-DIB-14' && /OTHER-7/.test(e.message)));
+  assert.match((await dibber(dir, 'new', '--title', 'Held', '--id', 'OPS-12')).stderr, /invalid reserved id `OPS-12` for prefix `RA`/);
+});
+
+test('a coordinator that prints whole ids needs no prefix in an empty store (DIB-41)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes');
+  const path = join(dir, '.dibber/config.json');
+  const { prefix, ...config } = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(prefix, 'RA');
+  writeFileSync(path, JSON.stringify({ ...config, coordinator: { next: [process.execPath, '-e', 'console.log("B-1")'] } }));
+  assert.equal(JSON.parse((await dibber(dir, 'new', '--title', 'First', '--json')).stdout).id, 'B-1');
 });
 
 test('new and set use the conformance store schema for full tickets (DIB-33)', async () => {

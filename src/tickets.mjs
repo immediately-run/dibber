@@ -6,10 +6,10 @@
 
 import { randomInt } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Document, parseDocument, visit } from 'yaml';
-import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
+import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, takesAnyPrefix, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
 import { checkStore, TICKET_SCHEMA } from './check.mjs';
 import { coordinatorStates } from './coordinator.mjs';
 
@@ -56,13 +56,17 @@ export function storePrefix(store) {
 
 // Accept a reservation only if it is a free id in this store ([DIB-33](../tickets/DIB-33.md)).
 // A coordinated store takes any well-formed id; others need the store's prefix ([DIB-41](../tickets/DIB-41.md)).
+// An id that differs from a taken one only in case is taken too: the two files would collide on a
+// case-insensitive file system.
 function reservedId(root, store, id) {
   if (!ID_RE.test(id)) throw new Refusal(`invalid reserved id \`${id}\``);
-  if (!hasCoordinator(store.settings) && id.split('-')[0] !== storePrefix(store)) {
+  if (!takesAnyPrefix(store.settings) && id.split('-')[0] !== storePrefix(store)) {
     throw new Refusal(`invalid reserved id \`${id}\` for prefix \`${storePrefix(store)}\``);
   }
-  if (store.tickets.some((t) => t.meta.id === id) || idsOnBranches(root, store.storeRel).includes(id)
-      || ['.md', '.mdx'].some((ext) => existsSync(join(store.storeDir, id + ext)))) {
+  const folded = id.toLowerCase();
+  const taken = [...store.tickets.map((t) => String(t.meta.id)), ...idsOnBranches(root, store.storeRel),
+    ...(existsSync(store.storeDir) ? readdirSync(store.storeDir).map((name) => name.replace(/\.mdx?$/, '')) : [])];
+  if (taken.some((other) => other.toLowerCase() === folded)) {
     throw new Refusal(`ticket id \`${id}\` is already taken`);
   }
   return id;
@@ -73,19 +77,20 @@ function coordinatorId(root, store, coordinator) {
   if (!Array.isArray(argv) || !argv[0] || !argv.every((arg) => typeof arg === 'string')) {
     throw new Refusal('coordinator.next must be an executable and its arguments');
   }
-  const prefix = storePrefix(store);
-  const [command, ...args] = argv.map((arg) => arg.replaceAll('<prefix>', prefix));
+  // The prefix only when it is needed: a coordinator that prints whole ids needs none (DIB-41).
+  const prefixOf = () => storePrefix(store);
+  const [command, ...args] = argv.map((arg) => (arg.includes('<prefix>') ? arg.replaceAll('<prefix>', prefixOf()) : arg));
   let output;
   try {
     output = execFileSync(command, args, {
       cwd: root, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch {
-    throw new Refusal('the coordinator failed to allocate a ticket number; pass --offline to use local allocation');
+    throw new Refusal('the coordinator failed to allocate a ticket id; pass --offline to use local allocation');
   }
   // The last line is a whole id, taken as it is, or a bare number, which gets the prefix (DIB-41).
   const last = output.trimEnd().split(/\r?\n/).at(-1).trim();
-  if (/^[0-9]+$/.test(last)) return reservedId(root, store, `${prefix}-${last}`);
+  if (/^[0-9]+$/.test(last)) return reservedId(root, store, `${prefixOf()}-${last}`);
   if (ID_RE.test(last)) return reservedId(root, store, last);
   throw new Refusal('the coordinator must print a ticket id or a decimal ticket number on its last line');
 }

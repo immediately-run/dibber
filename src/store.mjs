@@ -60,6 +60,15 @@ export function readSettings(root) {
 }
 
 /** The settings name a coordinator (R-DIB-14). */
+// A coordinated store takes its coordinator's ids whatever their prefix, from spec 1.1 on: a store
+// that names an older version is held to it (R-DIB-15, [DIB-41](../tickets/DIB-41.md)).
+export const takesAnyPrefix = (settings) => {
+  if (!hasCoordinator(settings)) return false;
+  const spec = settings.raw?.spec;
+  if (typeof spec !== 'string' || !/^\d+\.\d+$/.test(spec)) return true;
+  const [major, minor] = spec.split('.').map(Number);
+  return major > 1 || (major === 1 && minor >= 1);
+};
 export const hasCoordinator = (settings) => typeof settings.raw?.coordinator === 'object' && settings.raw.coordinator !== null && !Array.isArray(settings.raw.coordinator);
 
 function walk(dir, out = []) {

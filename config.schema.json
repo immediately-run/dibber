@@ -35,7 +35,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "Executable and arguments that print the next ticket number."
+          "description": "Executable and arguments that print the next ticket id, or a bare number that takes the prefix, on their last line."
         },
         "status": {
           "type": "array",
