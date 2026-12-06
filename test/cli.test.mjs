@@ -712,3 +712,50 @@ test('new fills the keys a store schema requires from their defaults (DIB-43)', 
   assert.match(givenText, /\nowns: \{\}\n/);
   assert.deepEqual(checkStore(dir).errors, []);
 });
+
+test('claim leaves assignee out where the store schema does not allow it (DIB-42)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'APP', '--no-agents', '--no-immediately-run');
+  const keys = ['id', 'title', 'status', 'description', 'depends_on', 'tags', 'updated'];
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({ type: 'object', propertyNames: { enum: keys } }));
+  assert.deepEqual(checkStore(dir).errors, []);
+  const r = await dibber(dir, 'claim', 'APP-1', '--as', 'Ada');
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /does not allow `assignee`/);
+  const text = readFileSync(join(dir, 'tickets', 'APP-1.md'), 'utf8');
+  assert.match(text, /^status: in-progress$/m);
+  assert.doesNotMatch(text, /^assignee:/m);
+  assert.match(text, /: claimed by Ada\._/);
+  assert.equal((await dibber(dir, 'check')).code, 0);
+
+  // additionalProperties: false without assignee in properties leaves it out too; a store that
+  // lists it keeps it.
+  for (const [schema, kept] of [
+    [{ type: 'object', properties: Object.fromEntries(keys.map((k) => [k, {}])), additionalProperties: false }, false],
+    [{ type: 'object', propertyNames: { enum: [...keys, 'assignee'] } }, true],
+  ]) {
+    const { dir: other } = repo();
+    await dibber(other, 'init', '--yes', '--prefix', 'APP', '--no-agents', '--no-immediately-run');
+    writeFileSync(join(other, 'tickets', 'item.schema.json'), JSON.stringify(schema));
+    const claimed = await dibber(other, 'claim', 'APP-1', '--as', 'Ada');
+    assert.equal(claimed.code, 0, claimed.stderr);
+    assert.equal(/^assignee: Ada$/m.test(readFileSync(join(other, 'tickets', 'APP-1.md'), 'utf8')), kept, JSON.stringify(schema));
+    assert.equal((await dibber(other, 'check')).code, 0);
+  }
+});
+
+test('a key the store schema\'s propertyNames rejects is named, once (DIB-42)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'APP', '--no-agents', '--no-immediately-run');
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({
+    type: 'object', propertyNames: { enum: ['id', 'title', 'status', 'description', 'depends_on', 'tags', 'updated'] },
+  }));
+  const path = join(dir, 'tickets', 'APP-1.md');
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/^status: available$/m, 'status: available\nowner: Ada'));
+  const r = await dibber(dir, 'check');
+  assert.equal(r.code, 1);
+  const lines = checkStore(dir).errors.filter((e) => e.rule === 'R-DIB-3');
+  assert.equal(lines.length, 1, JSON.stringify(lines));
+  assert.equal(lines[0].message, "the store's item.schema.json: the key `owner` is not one the schema allows (it allows: id, title, status, description, depends_on, tags, updated)");
+  assert.doesNotMatch(r.stdout + r.stderr, /null/);
+});

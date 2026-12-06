@@ -9,7 +9,7 @@
       "name": "dibber",
       "source": "./",
       "description": "Git as your issue tracker, in an open format built on Markdown. Skills to file a ticket, work the next one, and summarize the board, for a repository that keeps its tickets as Dibber files.",
-      "version": "0.7.0"
+      "version": "0.7.1"
     }
   ]
 }
