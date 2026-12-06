@@ -1,0 +1,40 @@
+---
+id: DIB-43
+title: DIB-43 — dibber new fills a store's required keys from its schema's defaults
+status: available
+description: A store whose item.schema.json requires keys of its own (Baton's owns, prs, tags, topics) makes every dibber new spell them out with --field; new should take a declared default instead.
+depends_on: []
+tags: [tooling]
+updated: 2026-12-06
+---
+
+**Brief:** found 2026-12-05 while checking Baton's B-512 with Dibber 0.6.0; the owner, 2026-12-06, in a Claude Code session, asked for the tickets ("Yes please"). This line was written by that session's agent.
+**Spec:** R-DIB-3 (the store's own schema).
+**Depends on:** none.
+
+### Why
+
+Baton's `tickets/item.schema.json` requires `tags`, `topics`, `owns` and `prs`. Filing there takes:
+
+```
+dibber new --title … --status available --field 'owns={}' --field 'prs=[]' --field 'tags=[…]' --field 'topics=[…]'
+```
+
+Leaving any of these out is refused, one required key at a time. An agent learns them by trial. A store can say what an empty value is with JSON Schema's `default`, but `dibber new` ignores it.
+
+### What to build
+
+`dibber new` (and `import`, which shares the allocation and writing path) fills each key the store schema requires and the ticket lacks with that key's `default`, when the schema gives one. Keys given with `--field` win. A required key with no default is still refused, as today. Document it in README.md beside `--field`, and in `docs/current-state-field.md` if it fits.
+
+Baton's store gives the defaults in its own ticket (Baton files it; it depends on this one). `status`, which a coordinated `new` writes as `orchestrator`, is B-406's in Baton, not this ticket's.
+
+### Exit criteria
+
+- [ ] a CLI test: a store schema that requires `owns` with `"default": {}` and `prs` with `"default": []` — `dibber new --title X` writes both, and `dibber check` passes
+- [ ] a CLI test: `--field prs=[a]` overrides the default; a required key with no default is still refused
+- [ ] README.md says how a store's required keys are filled
+- [ ] `npm test` passes
+
+## Status
+
+_filed 2026-12-06._
