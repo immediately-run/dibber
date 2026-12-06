@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, existsSync, writeFileSync, readdirSync, lstatSync, readlinkSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, existsSync, writeFileSync, readdirSync, lstatSync, readlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -676,5 +676,39 @@ test('check holds a store to the spec version it names, and migrate brings an ol
   const r = await dibber(dir, 'migrate');
   assert.equal(r.code, 0, r.stderr);
   assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).spec, SPEC_VERSION);
+  assert.deepEqual(checkStore(dir).errors, []);
+});
+
+test('new fills the keys a store schema requires from their defaults (DIB-43)', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes');
+  rmSync(join(dir, 'tickets', 'RA-1.md')); // the starter ticket, which this schema would refuse
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({
+    type: 'object',
+    required: ['id', 'title', 'status', 'owns', 'prs', 'tags', 'topics'],
+    properties: {
+      owns: { type: 'object', default: {} },
+      prs: { type: 'array', items: { type: 'string' }, default: [] },
+      tags: { type: 'array', items: { type: 'string' }, default: ['roadmap-item'] },
+      topics: { type: 'array', items: { type: 'string' } },
+    },
+  }));
+  // A required key with no default is still refused, and nothing is written.
+  const refused = await dibber(dir, 'new', '--title', 'No topics');
+  assert.equal(refused.code, 2);
+  assert.match(refused.stderr, /the required key `topics` is missing/);
+  assert.doesNotMatch(refused.stderr, /`owns`|`prs`|`tags`/);
+  const filed = JSON.parse((await dibber(dir, 'new', '--title', 'Defaults', '--field', 'topics=[baton]', '--json')).stdout);
+  const text = readFileSync(join(dir, filed.file), 'utf8');
+  assert.match(text, /\nowns: \{\}\n/);
+  assert.match(text, /\nprs: \[\]\n/);
+  assert.match(text, /\ntags: \[roadmap-item\]\n/);
+  assert.match(text, /\ntopics: \[baton\]\n/);
+  // A value given wins over the default: --field, and --tags for a key of Dibber's own.
+  const given = JSON.parse((await dibber(dir, 'new', '--title', 'Given', '--field', 'topics=[x]', '--field', 'prs=[https://example.com/pr/1]', '--tags', 'bug', '--json')).stdout);
+  const givenText = readFileSync(join(dir, given.file), 'utf8');
+  assert.match(givenText, /\nprs: \[https:\/\/example\.com\/pr\/1\]\n/);
+  assert.match(givenText, /\ntags: \[bug\]\n/);
+  assert.match(givenText, /\nowns: \{\}\n/);
   assert.deepEqual(checkStore(dir).errors, []);
 });

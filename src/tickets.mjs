@@ -121,17 +121,37 @@ export function frontmatterYaml(obj) {
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
 }
 
+/** The store's own `item.schema.json`, or `{}` when it has none (R-DIB-3). */
+function storeSchema(store) {
+  const path = join(store.storeDir, 'item.schema.json');
+  if (!existsSync(path)) return {};
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new Refusal("the store's item.schema.json does not load");
+  }
+}
+
+// Dibber writes these itself; a store schema's default never stands in for them.
+const OWN_KEYS = new Set(['id', 'title', 'status', 'page']);
+
+/** The keys the store schema requires that `meta` lacks and that the schema gives a `default`
+ *  for, with those defaults ([DIB-43](../tickets/DIB-43.md)). A required key with no default is
+ *  left for the check to refuse. */
+export function schemaDefaults(store, meta) {
+  const schema = storeSchema(store);
+  const out = {};
+  for (const key of Array.isArray(schema?.required) ? schema.required : []) {
+    if (OWN_KEYS.has(key) || Object.hasOwn(meta, key)) continue;
+    const property = schema.properties?.[key];
+    if (property && typeof property === 'object' && Object.hasOwn(property, 'default')) out[key] = structuredClone(property.default);
+  }
+  return out;
+}
+
 // Only declared keys are writable through --field ([DIB-33](../tickets/DIB-33.md)).
 function extensionFields(store, entries, readerOnly = false) {
-  const path = join(store.storeDir, 'item.schema.json');
-  let schema = {};
-  if (existsSync(path)) {
-    try {
-      schema = JSON.parse(readFileSync(path, 'utf8'));
-    } catch {
-      throw new Refusal("the store's item.schema.json does not load");
-    }
-  }
+  const schema = storeSchema(store);
   const fields = new Map();
   for (const entry of entries ?? []) {
     const separator = entry.indexOf('=');
@@ -213,7 +233,8 @@ export function newTicket(root, opts) {
   if (opts.project) meta.project = opts.project;
   if (opts.assignee) meta.assignee = opts.assignee;
 
-  meta = orderFields({ ...meta, ...Object.fromEntries(fields) }, keys);
+  const given = { ...meta, ...Object.fromEntries(fields) };
+  meta = orderFields({ ...given, ...schemaDefaults(store, given) }, keys);
 
   const date = today();
   const brief = opts.brief ? `**Brief:** ${opts.brief}\n` : '';
