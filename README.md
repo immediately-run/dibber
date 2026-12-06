@@ -99,7 +99,8 @@ keeps working.
 Use `dibber new --title "…"` to file a ticket. Point `--body-file PATH` at a complete
 Markdown body. Dibber adds a filing entry if the body has no `## Status` section.
 Repeat `--field KEY=VALUE` to supply declared fields, with YAML values for lists
-and maps. `dibber set ID --field KEY=VALUE` updates fields declared by the store's
+and maps. A key the store's `item.schema.json` requires is filled from its `default`,
+when the schema gives one and the command does not; a value you give wins. `dibber set ID --field KEY=VALUE` updates fields declared by the store's
 `item.schema.json`. You can also give `set` a status. For a worked example, see
 [Keep where a ticket stands at the top](docs/current-state-field.md): a one-line field of your
 own that tells an agent reading a ticket's first lines where the work stands.

@@ -4,7 +4,7 @@ import { extname, join } from 'node:path';
 import { parse } from 'csv-parse/sync';
 import { checkStore } from './check.mjs';
 import { rel } from './store.mjs';
-import { allocateTicketId, frontmatterYaml, Refusal, today } from './tickets.mjs';
+import { allocateTicketId, frontmatterYaml, Refusal, schemaDefaults, today } from './tickets.mjs';
 
 const asArray = (value) => Array.isArray(value) ? value : value?.nodes ?? [];
 const present = (values) => values.filter((value) => value !== undefined && value !== null && value !== '');
@@ -184,6 +184,8 @@ export function importTickets(root, source, path, sourceUrl) {
         ...(issue.project && { project: issue.project }),
         ...(issue.assignee && { assignee: issue.assignee }),
       };
+      // A key the store schema requires and gives a default for ([DIB-43](../tickets/DIB-43.md)).
+      Object.assign(meta, schemaDefaults(store, meta));
       const filename = join(store.storeDir, `${issue.id}.md`);
       writeFileSync(filename, render(issue, meta, source, issue.originalUrl), { flag: 'wx' });
       written.push({ id: issue.id, original: issue.key, file: rel(root, filename), filename });
