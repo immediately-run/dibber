@@ -24,7 +24,8 @@ Every command takes `--json`.
    through the repository's coordinator (such as Baton), never with `dibber claim` or `done`:
    follow the repository's own instructions for it, and if there are none, ask. Otherwise:
    `dibber claim <id>`. This sets `in-progress` and names the user's git identity
-   as `assignee`. A claim is a note to people, not a lock.
+   as `assignee`, or only in the Status note where the store's schema allows no `assignee`.
+   A claim is a note to people, not a lock.
 4. **Do the work** on a branch, as you would for any request. Keep to the ticket's scope. If
    you find more work, file it as a new ticket (the `dibber-new-ticket` skill) rather than
    growing this one.

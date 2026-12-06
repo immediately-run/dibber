@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { basename, dirname, join } from 'node:path';
 import { Document, parseDocument, visit } from 'yaml';
 import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, takesAnyPrefix, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
-import { checkStore, TICKET_SCHEMA } from './check.mjs';
+import { checkStore, TICKET_SCHEMA, schemaAllowsKey } from './check.mjs';
 import { coordinatorStates } from './coordinator.mjs';
 
 export class Refusal extends Error {}
@@ -374,7 +374,9 @@ function coordinatedIds(store, ids = null) {
     .map((t) => t.meta.id);
 }
 
-/** Claim: available → in-progress, with an advisory assignee. Refuses a ticket that is not ready. */
+/** Claim: available → in-progress, with an advisory assignee. Refuses a ticket that is not ready.
+ *  A store whose item.schema.json does not allow `assignee` gets the claim without it: the note
+ *  under `## Status` still names who claimed it ([DIB-42](../tickets/DIB-42.md)). */
 export function claim(root, id, opts = {}) {
   const store = readStore(root);
   const t = findTicket(store, id);
@@ -385,7 +387,9 @@ export function claim(root, id, opts = {}) {
     throw new Refusal(`\`${id}\` waits on ${waits.map((w) => `${w.id} (${w.why})`).join(', ')}; pass --force to claim it anyway`);
   }
   const who = opts.as || git(root, 'config', 'user.name') || process.env.USER || 'me';
-  return setStatus(root, id, 'in-progress', { assignee: who, note: `claimed by ${who}` });
+  const allowed = schemaAllowsKey(storeSchema(store), 'assignee');
+  const r = setStatus(root, id, 'in-progress', { ...(allowed && { assignee: who }), note: `claimed by ${who}` });
+  return { ...r, assignee: allowed ? who : null };
 }
 
 /** The overview: every ticket with its readiness, in reading order. */

@@ -29,9 +29,45 @@ const validateConfig = ajv.compile(CONFIG_SCHEMA);
 
 function describeSchemaError(e) {
   const key = e.instancePath.replace(/^\//, '').replace(/\//g, '.') || null;
+  // A key the schema does not allow: Ajv names it in `propertyName` (a `propertyNames` subschema
+  // failing) or in `params.additionalProperty`, never in `instancePath` ([DIB-42](../tickets/DIB-42.md)).
+  const unwanted = e.propertyName ?? (e.keyword === 'additionalProperties' ? e.params.additionalProperty : undefined);
+  if (unwanted !== undefined) {
+    const at = key ? ` in \`${key}\`` : '';
+    if (e.keyword === 'enum') return `the key \`${unwanted}\`${at} is not one the schema allows (it allows: ${e.params.allowedValues.join(', ')})`;
+    if (e.keyword === 'additionalProperties') return `the key \`${unwanted}\`${at} is not one the schema allows`;
+    return `the key \`${unwanted}\`${at} is not one the schema allows: it ${e.message}`;
+  }
   if (e.keyword === 'required') return `the required key \`${e.params.missingProperty}\` is missing`;
   if (e.keyword === 'enum') return `\`${key}\` must be one of: ${e.params.allowedValues.join(', ')}`;
   return key ? `\`${key}\` ${e.message}` : e.message;
+}
+
+/** Ajv's errors as one line each. A failing `propertyNames` comes as two errors, the subschema's
+ *  (which names the key) and its own; the second says nothing more, so it is left out. */
+function describeSchemaErrors(errors) {
+  const named = new Set(errors.filter((e) => e.propertyName !== undefined).map((e) => `${e.instancePath}\0${e.propertyName}`));
+  return errors
+    .filter((e) => !(e.keyword === 'propertyNames' && named.has(`${e.instancePath}\0${e.params.propertyName}`)))
+    .map(describeSchemaError);
+}
+
+/** Whether a ticket in a store with this item schema may carry `key` at its top level: the
+ *  schema's `propertyNames` accepts it, and an `additionalProperties: false` lists it in
+ *  `properties` or matches it in `patternProperties` ([DIB-42](../tickets/DIB-42.md)). Only those
+ *  two keywords are read; a schema that forbids a key some other way is left to the check. */
+export function schemaAllowsKey(schema, key) {
+  if (!schema || typeof schema !== 'object') return true;
+  const anyValue = (o) => Object.fromEntries(Object.keys(o && typeof o === 'object' ? o : {}).map((k) => [k, true]));
+  const probe = { propertyNames: schema.propertyNames ?? true };
+  if (schema.additionalProperties === false) {
+    Object.assign(probe, { properties: anyValue(schema.properties), patternProperties: anyValue(schema.patternProperties), additionalProperties: false });
+  }
+  try {
+    return ajv.validate(probe, { [key]: null });
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -53,7 +89,7 @@ export function checkStore(root) {
     const file = rel(root, settings.path);
     if (settings.error) err('R-DIB-14', file, settings.error);
     else if (!validateConfig(settings.raw)) {
-      for (const e of validateConfig.errors) err('R-DIB-14', file, describeSchemaError(e));
+      for (const m of describeSchemaErrors(validateConfig.errors)) err('R-DIB-14', file, m);
     } else if (settings.raw.spec !== undefined) {
       // R-DIB-15: the store is held to the version it names.
       const [major, minor] = parseVersion(settings.raw.spec);
@@ -116,7 +152,7 @@ export function checkStore(root) {
       err('R-DIB-6', file, `\`status: ${COORDINATED}\` needs a \`coordinator\` in .dibber/config.json`);
     }
     if (validateItem && !validateItem(meta)) {
-      for (const e of validateItem.errors) err('R-DIB-3', file, `the store's item.schema.json: ${describeSchemaError(e)}`);
+      for (const m of describeSchemaErrors(validateItem.errors)) err('R-DIB-3', file, `the store's item.schema.json: ${m}`);
     }
   }
 

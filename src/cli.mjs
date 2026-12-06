@@ -39,7 +39,7 @@ Usage: dibber <command> [options]        (every command takes --json and --root 
   intake github <issue.json>       file a quoted GitHub issue report
   import github|linear|jira <export> [--source-url URL]
                                    import tickets from a local export
-  claim <id> [--as NAME] [--force] available → in-progress, with you as assignee
+  claim <id> [--as NAME] [--force] available → in-progress, with you as assignee (where the store allows one)
   set <id> [<status>] [--field KEY=VALUE]… [--pr URL] [--note "…"]
                                    change a status; the file stays where it is
   done <id> [--pr URL] [--note "…"]
@@ -176,7 +176,10 @@ export async function run(argv, { cwd = process.cwd(), interactive = true } = {}
       if (!rest[0]) throw new Refusal('which ticket? dibber claim <id>');
       const r = claim(root, rest[0], { as: flags.as, force: flags.force });
       if (flags.json) json(r);
-      else stdout.push(`${r.id} is in progress (advisory: a claim here is not a lock)`);
+      else {
+        stdout.push(`${r.id} is in progress (advisory: a claim here is not a lock)`);
+        if (r.assignee === null) stdout.push("the store's item.schema.json does not allow `assignee`: the claim is in the Status note only");
+      }
     } else if (cmd === 'set' || cmd === 'done') {
       const id = rest[0];
       const status = cmd === 'done' ? 'done' : rest[1];
