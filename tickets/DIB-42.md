@@ -1,7 +1,7 @@
 ---
 id: DIB-42
 title: DIB-42 — dibber claim works in a store whose schema forbids assignee, and a propertyNames error names the key
-status: in-review
+status: done
 description: dibber claim always writes assignee, so it fails in a store whose item.schema.json does not allow that key (Baton's); and the schema error for an unknown key prints `null` instead of the key's name.
 depends_on: []
 tags: [tooling]
@@ -48,3 +48,5 @@ _2026-12-06: claimed by Claude._
 _2026-12-06: `claim` leaves `assignee` out where the store schema's `propertyNames` or `additionalProperties: false` does not allow it, and says so (`schemaAllowsKey` in `src/check.mjs`). A key the schema rejects is named on one line, for `additionalProperties` as well as `propertyNames`. The work-ticket skill says so. Tried in a copy of Baton's store: `dibber claim` sets `in-progress` with the note, and `dibber check` passes. `npm test`: all pass except "the Claude Code plugin and marketplace manifests validate", which runs `claude plugin validate` and fails on `main` in this environment too. The package goes to 0.7.1._
 
 _2026-12-06: in-review, https://github.com/immediately-run/dibber/pull/51._
+
+_2026-12-06: done: released in 0.7.1._
