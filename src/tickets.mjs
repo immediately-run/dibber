@@ -11,7 +11,7 @@ import { basename, dirname, join } from 'node:path';
 import { Document, parseDocument, visit } from 'yaml';
 import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, takesAnyPrefix, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
 import { checkStore, TICKET_SCHEMA, schemaAllowsKey } from './check.mjs';
-import { coordinatorStates } from './coordinator.mjs';
+import { coordinatorStates, describeFailure } from './coordinator.mjs';
 
 export class Refusal extends Error {}
 
@@ -85,8 +85,8 @@ function coordinatorId(root, store, coordinator) {
     output = execFileSync(command, args, {
       cwd: root, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'],
     });
-  } catch {
-    throw new Refusal('the coordinator failed to allocate a ticket id; pass --offline to use local allocation');
+  } catch (err) {
+    throw new Refusal(`the coordinator failed to allocate a ticket id: it ${describeFailure(err)}; pass --offline to use local allocation`);
   }
   // The last line is a whole id, taken as it is, or a bare number, which gets the prefix (DIB-41).
   const last = output.trimEnd().split(/\r?\n/).at(-1).trim();

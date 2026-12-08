@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../src/cli.mjs';
 import { checkStore, SPEC_VERSION } from '../src/check.mjs';
+import { describeFailure } from '../src/coordinator.mjs';
 
 function repo(name = 'recipe-app') {
   const dir = join(mkdtempSync(join(tmpdir(), 'dibber-')), name);
@@ -287,7 +288,10 @@ test('new uses the coordinator or takes the explicit offline path (DIB-33)', asy
   const remote = await dibber(dir, 'new', '--title', 'Coordinated', '--json');
   assert.equal(JSON.parse(remote.stdout).id, 'RA-40');
   configure('process.exit(1)');
-  assert.match((await dibber(dir, 'new', '--title', 'Refused')).stderr, /coordinator failed/);
+  assert.match((await dibber(dir, 'new', '--title', 'Refused')).stderr, /coordinator failed.*exited with status 1/);
+  // What the coordinator says on stderr reaches the user, made plain.
+  configure('console.error("noise"); console.error("no ids left in \\u001b[31mRA"); process.exit(3)');
+  assert.match((await dibber(dir, 'new', '--title', 'Refused')).stderr, /exited with status 3: no ids left in  \[31mRA; pass --offline/);
   assert.match((await dibber(dir, 'new', '--title', 'Local', '--offline')).stdout, /RA-41.*offline/);
   assert.match((await dibber(dir, 'new', '--title', 'Preallocated', '--id', 'RA-50')).stdout, /RA-50/);
   assert.match((await dibber(dir, 'new', '--title', 'Duplicate', '--id', 'RA-50', '--mdx')).stderr, /already taken/);
@@ -592,7 +596,26 @@ test('list shows the coordinator’s states, and --offline asks nothing (DIB-35)
   assert.match((await dibber(dir, 'list')).stdout, /Coordinated \(3\)/);
   config.coordinator.status = ['/nonexistent-command'];
   writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify(config));
-  assert.match((await dibber(dir, 'list')).stderr, /did not answer/);
+  assert.match((await dibber(dir, 'list')).stderr, /did not answer the status query: it was not found/);
+  config.coordinator.status = [process.execPath, '-e', 'console.error("store locked"); process.exit(2)'];
+  writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify(config));
+  assert.match((await dibber(dir, 'list')).stderr, /did not answer the status query: it exited with status 2: store locked/);
+});
+
+test('a coordinator failure says how it failed: timeout, signal, exit status and stderr', () => {
+  const fail = (script, opts = {}) => {
+    try {
+      execFileSync(process.execPath, ['-e', script], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH }, ...opts });
+    } catch (err) {
+      return describeFailure(err);
+    }
+    assert.fail('the command should have failed');
+  };
+  assert.equal(fail('setTimeout(() => {}, 10_000)', { timeout: 200 }), 'timed out');
+  assert.equal(fail('process.kill(process.pid, "SIGKILL")'), 'was stopped by SIGKILL');
+  assert.equal(fail('process.exit(4)'), 'exited with status 4');
+  assert.equal(fail('console.error("first"); console.error("last\\n"); process.exit(1)'), 'exited with status 1: last');
+  assert.equal(fail(`console.error("x".repeat(500)); process.exit(1)`), `exited with status 1: ${'x'.repeat(200)}`);
 });
 
 test('a dependency on a coordinated ticket holds until the coordinator says it is closed (DIB-35)', async () => {
