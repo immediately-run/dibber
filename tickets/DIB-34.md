@@ -1,13 +1,14 @@
 ---
 id: DIB-34
 title: "DIB-34 — Change a filed ticket's keys after filing: dibber edit (dependencies, parent, order, title, description, type, tags, project, repos, not_before)"
-status: in-progress
+status: in-review
 description: "dibber edit <id> changes the keys a ticket was filed with, which set --field refuses: dependencies (kept equal to the Depends on line), parent, order, title, description, type, tags, project, repos and not_before; never id or status, so it works on a coordinated ticket under Baton."
 depends_on: []
 order: 161
 tags: [cli, coordinator]
 assignee: Claude (for Peter Neumark)
 updated: 2026-12-15
+prs: [https://github.com/immediately-run/dibber/pull/55]
 ---
 
 **Brief:** from the owner, 2026-11-28, asked whether Dibber should be able to change an existing ticket's dependencies: "Yes. Should Dibber be able to change dependencies of an existing ticket? This issue has come up before." Baton's home repository only lets Dibber write ticket files (`baton:B-326`), so a key Dibber writes only when filing can afterwards be changed only by hand.
@@ -56,3 +57,5 @@ _2026-12-15: edited `title` `DIB-34 — Change a filed ticket's dependencies, pa
 _2026-12-15: built, `test/edit.test.mjs`; `npm test` green (119 tests). Tried on copies of Baton's store (658 tickets, coordinated) and Fieldhouse's (`.mdx`, annotated `**Depends on:**` lines): an annotation stays with its id, a line written as prose is left as it was with a note naming what it should say, and no coordinator command runs. Item 6: the README and both skills say it; SPEC.md is unchanged, since no format rule changes (R-DIB-11 already holds the line to `depends_on`). Left: the release, then Baton's `DIBBER_VERSION` pin and its retired `set` hint naming `dibber edit` (`baton:src/defaults/dibber.ts`, `tickets.ts`)._
 
 _2026-12-15: custom fields, at the owner's request ("ensure that this works with custom fields defined in the repositories in ticket schema"). `--field` (on `new`, `set` and `edit`) now takes a key a store schema lists in a `propertyNames` enum, as Baton's and Fieldhouse's do for `tier`, `cost` and `waits_for` (before, `dibber new --field tier=routine` was refused in Fieldhouse though its AGENTS.md says to pass it), and reads declarations through `allOf` and local `$ref`s. A value YAML reads as a number or boolean is written as text where the schema types the key as text. `edit --unset KEY` removes a store key; a list or map keeps its style; a new key goes where the schema's key order (a `propertyNames` enum's, else `properties`') puts it, and `new` follows that order too. Maps show as YAML in the status line. Tested with schemas declaring keys each of those ways and a Baton-style coordinated store; tried on copies of Baton's and Fieldhouse's stores. `npm test`: 125 pass._
+
+_2026-12-15: in-review, https://github.com/immediately-run/dibber/pull/55._
