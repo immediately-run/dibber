@@ -10,7 +10,7 @@ tags: [cli, coordinator]
 
 **Brief:** the owner, 2026-12-15, in a Claude Code session: "Dibber versions are per arena, but they work with baton which is centralized... how could we prevent version mismatch?", then "yes" to filing this and the Baton proposal. This line was written by that session's agent.
 **Depends on:** none.
-**Waits on:** the owner's decisions D1 to D4 in Baton's proposal, `spec/proposals/dibber-versions.md` ([on its branch](https://github.com/immediately-run/baton/blob/claude/hopeful-knuth-xko43z/spec/proposals/dibber-versions.md)), which this ticket is Dibber's half of.
+**Related:** Baton's side is specified in [immediately-run/baton#930](https://github.com/immediately-run/baton/pull/930), where the owner ruled the proposal's five decisions on 2026-12-15, each as recommended: R-BTN-376 (Baton states the Dibber versions it serves), R-BTN-199 (the coordinator protocol) and R-BTN-74 (the arena's pin and the store's `spec`), built by Baton's B-629 (server), B-630 (the CLI's `--coordinator` commands) and B-631 (the pin, the sync and the runner). This ticket waits on none of them: today's Baton ignores both variables and the `dibber` key.
 
 ### Why
 
@@ -21,15 +21,15 @@ Each repository that uses Dibber runs its own Dibber, but every coordinated one 
 
 ### What to build
 
-1. **The pin.** `.dibber/config.json` gains an optional `dibber`, an exact release version (`config.schema.json`, R-DIB-14).
+1. **The pin.** `.dibber/config.json` gains an optional `dibber`, an exact release version (`config.schema.json`, R-DIB-14). Baton reads the same key exactly (R-BTN-74) and refuses a value that is not a release version, so `dibber check` refuses one too: no range, dist-tag or package name.
    - A `dibber` older than the pin refuses `new`, `claim`, `set`, `done`, `edit`, `migrate`, `import` and `intake`, naming the pin and the command that runs it (`npx -y @immediately-run/dibber@<pin>`).
    - A newer one, and `check` and `list` at any version, warns once.
    - `dibber init` writes the running version into a new config.
 2. **The version and the protocol, given to the coordinator.** When Dibber runs `coordinator.next` or `coordinator.status`, it sets two environment variables:
-   - `DIBBER_CLIENT=dibber/<version>`;
-   - `DIBBER_COORDINATOR_PROTOCOL=1`, protocol 1 being today's exchange, now numbered in R-DIB-4.
+   - `DIBBER_CLIENT=dibber/<version>`, which Baton's CLI sends on as `Dibber-Client` (R-BTN-376); Baton refuses a `next` below its floor with `dibber-too-old`, and Dibber shows the CLI's one line as the coordinator's reason;
+   - `DIBBER_COORDINATOR_PROTOCOL=1`, protocol 1 being today's exchange, now numbered in R-DIB-4. Baton's CLI refuses a protocol it does not speak before any request (R-BTN-199), and Dibber shows that line too.
 3. **What the coordinator says back.**
-   - A `status` answer may carry `"protocol"` and `"dibber": {"min": "…", "recommended": "…"}`.
+   - A `status` answer may carry `"protocol"` and `"dibber": {"min": "…", "recommended": "…"}`, as Baton's R-BTN-74 now says its `tickets status --coordinator` does.
    - `dibber list` prints one line when the running version is below `recommended`.
    - An answer in a protocol Dibber does not speak is refused, naming both.
    - A coordinator that says nothing about either works as today.
@@ -45,3 +45,5 @@ Each repository that uses Dibber runs its own Dibber, but every coordinated one 
 ## Status
 
 _filed 2026-12-15._
+
+_2026-12-15: the owner ruled Baton's decisions D1 to D5 as recommended, and Baton#930 specifies its side; the wait on them is gone, and the variable names and status keys above match Baton's rules._
