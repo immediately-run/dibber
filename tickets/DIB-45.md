@@ -21,7 +21,7 @@ Each repository that uses Dibber runs its own Dibber, but every coordinated one 
 
 ### What to build
 
-1. **The pin.** `.dibber/config.json` gains an optional `dibber`, an exact release version (`config.schema.json`, R-DIB-14). Baton reads the same key exactly (R-BTN-74) and refuses a value that is not a release version, so `dibber check` refuses one too: no range, dist-tag or package name.
+1. **The pin.** `.dibber/config.json` gains an optional `dibber`, an exact release version (`config.schema.json`, R-DIB-14). Baton reads the same key exactly (R-BTN-74) and refuses a value that is not a release version, so `dibber check` refuses one too: no range, dist-tag, package name or build metadata, and a prerelease only of semver's `[0-9A-Za-z-]` identifiers, at most 32 characters (Baton's R-BTN-376 grammar). Baton also treats `.dibber/config.json` as a control path, since the pin picks the Dibber its legs run.
    - A `dibber` older than the pin refuses `new`, `claim`, `set`, `done`, `edit`, `migrate`, `import` and `intake`, naming the pin and the command that runs it (`npx -y @immediately-run/dibber@<pin>`).
    - A newer one, and `check` and `list` at any version, warns once.
    - `dibber init` writes the running version into a new config.
