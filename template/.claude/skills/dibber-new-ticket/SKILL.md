@@ -42,7 +42,9 @@ https://github.com/immediately-run/dibber/blob/main/SPEC.md
    `--id`. In a trusted repository with `coordinator.next` configured, the command
    asks the coordinator for an id. Use `--offline` to explicitly allocate locally.
    Use `--body-file PATH` for a complete Markdown body and repeat `--field KEY=VALUE`
-   for fields declared in the store schema.
+   for fields declared in the store schema. Got something wrong, or filed it before you knew
+   its project or dependencies? `dibber edit <id> --project P --add-dependency ID …` changes
+   them afterwards; don't file it again.
 4. **Tell the user** the id and title in one line, and stop. Filing a ticket is not starting the
    work: start only if they ask.
 

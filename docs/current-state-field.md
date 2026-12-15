@@ -54,7 +54,8 @@ has none):
 
 `dibber check` applies this schema to every ticket, along with Dibber's own. The `pattern` and
 `maxLength` keep the field to one short line. Declaring the key is also what lets
-`dibber new --field` and `dibber set --field` write it.
+`dibber new --field`, `dibber set --field` and `dibber edit --field` write it, and
+`dibber edit <id> --unset next` removes it.
 
 ## 2. Write it
 
@@ -74,7 +75,8 @@ dibber set APP-4 --field 'next="Toggle works and is stored; the reload test fail
 quotes, `next=Started: reading the code` is read as a map, and the schema refuses it.
 
 `dibber new` writes the field after Dibber's own keys, so `id`, `title` and `status` still lead
-the frontmatter. `set` keeps the field where it is, and adds a new one after the existing keys.
+the frontmatter. `set` keeps the field where it is, and adds a new one after the existing keys;
+`edit` keeps it where it is too, and puts a new one where the store schema's key order puts it.
 
 ## 3. Keep it honest
 
