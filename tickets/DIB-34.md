@@ -1,7 +1,7 @@
 ---
 id: DIB-34
 title: "DIB-34 — Change a filed ticket's keys after filing: dibber edit (dependencies, parent, order, title, description, type, tags, project, repos, not_before)"
-status: in-review
+status: done
 description: "dibber edit <id> changes the keys a ticket was filed with, which set --field refuses: dependencies (kept equal to the Depends on line), parent, order, title, description, type, tags, project, repos and not_before; never id or status, so it works on a coordinated ticket under Baton."
 depends_on: []
 order: 161
@@ -59,3 +59,5 @@ _2026-12-15: built, `test/edit.test.mjs`; `npm test` green (119 tests). Tried on
 _2026-12-15: custom fields, at the owner's request ("ensure that this works with custom fields defined in the repositories in ticket schema"). `--field` (on `new`, `set` and `edit`) now takes a key a store schema lists in a `propertyNames` enum, as Baton's and Fieldhouse's do for `tier`, `cost` and `waits_for` (before, `dibber new --field tier=routine` was refused in Fieldhouse though its AGENTS.md says to pass it), and reads declarations through `allOf` and local `$ref`s. A value YAML reads as a number or boolean is written as text where the schema types the key as text. `edit --unset KEY` removes a store key; a list or map keeps its style; a new key goes where the schema's key order (a `propertyNames` enum's, else `properties`') puts it, and `new` follows that order too. Maps show as YAML in the status line. Tested with schemas declaring keys each of those ways and a Baton-style coordinated store; tried on copies of Baton's and Fieldhouse's stores. `npm test`: 125 pass._
 
 _2026-12-15: in-review, https://github.com/immediately-run/dibber/pull/55._
+
+_2026-12-15: merged in #55 (ea807b2); publishing in a release is left to the release, https://github.com/immediately-run/dibber/pull/55._
