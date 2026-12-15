@@ -1,55 +1,35 @@
 ---
 id: DIB-46
-title: DIB-46 — Run a repository's coordinator commands only when they are Baton's built-in form or trusted on this machine
+title: DIB-46 — In a coordinated store, the writer refuses to allocate a ticket id itself
 status: available
+description: "In a store a coordinator allocates ids for, dibber new --offline still numbers a ticket by a local scan, which cannot see ids the coordinator issued to unpushed branches; it collided in Baton on 2026-12-15. A coordinated store (a configured coordinator, or a coordinator's own marker such as .baton/baton.json) should refuse local allocation and take an id only from the coordinator or --id."
 depends_on: []
-tags: [cli, coordinator, security]
-description: A branch can change the commands .dibber/config.json names, and dibber new, list and claim run them with the user environment. Add a built-in Baton coordinator (an exact version of a fixed package, no trust step), run any other coordinator command only when its hash is trusted on this machine (dibber trust, or DIBBER_TRUST_COORDINATOR), and leave a store with no coordinator untouched.
-order: 163
+tags: [tooling]
+updated: 2026-12-15
 ---
 
-**Brief:** the owner, 2026-12-15, in a Claude Code session, asked what would sufficiently mitigate the risk that `.dibber/config.json` names commands Dibber runs, which a branch can change, "which does not prevent standalone Dibber use with minimal friction for users who are not using Dibber with an orchestrator"; the session proposed this design and the owner answered "Yes" to filing it. This line was written by that session's agent.
+**Brief:** the owner, 2026-12-15, in a Claude Code session supervising Baton: "Dibber should refuse to assign tickets if it detects the repository is the ticket source for a baton arena". This line was written by that session's agent.
+**Spec:** [R-DIB-4](../SPEC.md#2-ids) (Allocation, Coordinator: "An explicit offline mode uses local allocation").
 **Depends on:** none.
-**Related:** DIB-45 (the Dibber pin and `DIBBER_CLIENT`, in the same file and the same coordinator calls). Baton's side is its own ticket in immediately-run/baton: `baton repo init` writes the built-in form, `baton tickets check` reads its version, and the runner sets `DIBBER_TRUST_COORDINATOR`. Baton's adversarial review of immediately-run/baton#930 raised the risk.
 
 ### Why
 
-`coordinator.next` and `coordinator.status` in `.dibber/config.json` are an executable and its arguments, read from the working tree. SPEC.md says "a trusted repository may configure" them (R-DIB-4), but Dibber never checks that trust:
-
-- `dibber new` runs `coordinator.next`, and `dibber list` and `dibber claim` run `coordinator.status`. `dibber check` runs neither.
-- Someone who checks out a branch they did not write (to review a pull request, say) and types `dibber list`, which reads as a read-only command, runs whatever that branch wrote, with their own environment: a coordinator key, an SSH agent, a forge token.
-- Inside a coordinator's own agent sandbox this gains nothing, since the agent already runs any command there; the exposure is people and CI.
-
-Standalone Dibber, with no coordinator, runs nothing and must stay as it is.
+In a store a coordinator allocates for, only the coordinator knows every id it has handed out; ids issued to branches not yet pushed are invisible to a local scan. On 2026-12-15 in `immediately-run/baton` (whose `.dibber/config.json` names Baton's `tickets next ticket-<prefix> --coordinator`), an agent without a coordinator key ran `dibber new --offline` and got B-614. The coordinator had already issued B-614 to B-616 to another session's unpushed branch (baton#918); the clash was caught by hand and the ticket renamed to the coordinator's B-617. The same session's local migration scan picked a number the coordinator had just issued, twice. `dibber new` without a reachable coordinator also tells the writer to "pass --offline to use local allocation", which steers an agent straight into this.
 
 ### What to build
 
-1. **A built-in Baton coordinator.** `"coordinator": {"baton": "<exact version>"}`, an alternative to `next` and `status`. Dibber builds the commands itself: `npx --yes @immediately-run/baton@<version> tickets next ticket-<prefix> --coordinator` and `… tickets status --coordinator <ids>`. The version must be an exact release version (no range, tag or URL), so the branch chooses only which published release of a fixed package runs. It needs no trust step.
-2. **Custom commands run only once trusted.** For `next` and `status` given as commands, Dibber hashes them (SHA-256 of the canonical JSON of both arrays) and runs them only when that hash is trusted for this repository in the user's own trust file (`$XDG_CONFIG_HOME/dibber/trusted.json`, else `~/.config/dibber/trusted.json`, keyed by the repository's root path), or when `DIBBER_TRUST_COORDINATOR` names it. Otherwise nothing runs:
-   - `new` refuses, naming the commands, the hash, `dibber trust` and `--offline`;
-   - `list` and `claim` read as `--offline` does, with one line saying why.
-3. **`dibber trust`.** It prints both commands, and what changed since the last trusted hash where there is one. It asks for confirmation, or takes `--yes`, and records the hash. `dibber trust --show` prints the current hash for CI and runner settings. Trust is per hash: an edited command needs a new `dibber trust`.
-4. **Migration.** `dibber migrate` rewrites a `next`/`status` pair that matches Baton's known forms (`npx --yes @immediately-run/baton@<v> …`) into `{"baton": "<v>"}`. It leaves any other pair as it is, which then needs `dibber trust`.
-5. **The spec.** This is a minor version: R-DIB-4 gains the built-in coordinator and the trust rule, the config schema gains `coordinator.baton`, and `SPEC_HISTORY.md` gets an entry. Coordinate the version number with DIB-45 (1.2 if they land together).
-6. **Docs.** The README, the install guide and the skills cover `dibber trust`, `DIBBER_TRUST_COORDINATOR` and the built-in form.
+1. **The spec.** R-DIB-4: in a coordinated store the writer never allocates an id itself. A store is coordinated when `.dibber/config.json` names `coordinator.next`, or when the repository is a coordinator's ticket source by that coordinator's own marker (for Baton: `.baton/baton.json`). There, `dibber new --offline` without `--id` is refused, naming the two ways forward: run with the coordinator reachable, or pass `--id` with an id the coordinator issued. `--id` stays accepted (it is still checked against the store and known branches, as today). Offline *reading* (`dibber list --offline`) is unchanged. Bump the spec version and add the `SPEC_HISTORY.md` entry (R-DIB-15).
+2. **The writer.** `allocateTicketId` / `newTicket` (`src/tickets.mjs`) refuse local allocation in a coordinated store, and the coordinator-failure message stops suggesting `--offline` there. `dibber import` follows the same rule.
+3. **The skills.** `dibber-new-ticket` says that in a coordinated store an id comes from the coordinator or is passed with `--id`, never from a local scan.
 
 ### Exit criteria
 
-- [ ] Tests: a store with no coordinator runs no command and never reads the trust file.
-- [ ] Tests: with `{"baton": "0.1.15"}`, a fake `npx` on `PATH` sees exactly the built commands; `{"baton": "^0.1"}`, `{"baton": "latest"}` or a value with a space is refused.
-- [ ] Tests: an untrusted custom command does not run for `new`, `list` or `claim` (the fake executable leaves no marker). After `dibber trust --yes` it runs. After the command is edited it is untrusted again. `DIBBER_TRUST_COORDINATOR=<hash>` runs it without the trust file.
-- [ ] Tests: `dibber migrate` rewrites Baton's 0.1.8 form to `{"baton": "0.1.8"}` and leaves a custom pair alone.
-- [ ] `npm test` and `dibber check` green; the spec, both schemas' `$id` and `SPEC_HISTORY.md` at the new version.
-
-### Trust
-
-New inputs:
-
-- `coordinator.baton`, written by anyone who can push to the branch. It is accepted only as an exact version of a fixed package.
-- The trust file, written only by the user on their own machine; Dibber reads it and never writes it except through `dibber trust`.
-- `DIBBER_TRUST_COORDINATOR`, set by whoever controls the environment (a protected CI workflow, a runner host). Anyone who can set it can already run commands there.
-
-What it does not cover: a user who runs `dibber trust --yes` without reading the command, and repository code a user runs some other way (`npm test`).
+- [ ] SPEC.md R-DIB-4 states the rule, with the version bump and a `SPEC_HISTORY.md` entry
+- [ ] a CLI test: in a store whose config names `coordinator.next`, `dibber new --offline --title t` exits non-zero with the message, writes no file, and `dibber new --offline --id X-9 --title t` still files
+- [ ] a CLI test: a store with no coordinator in its config but a `.baton/baton.json` at the repository root refuses the same way
+- [ ] a store with neither still allocates locally, unchanged
+- [ ] the coordinator-failure message no longer suggests `--offline` in a coordinated store
+- [ ] `npm test` passes
 
 ## Status
 
