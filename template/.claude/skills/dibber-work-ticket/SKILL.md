@@ -65,6 +65,11 @@ Every command takes `--json`.
      `## Status` (`dibber set <id> in-progress --note "…"`).
    - Not worth doing after all? `dibber set <id> withdrawn --note "why"`, or `superseded` if
      another ticket replaces it.
+   - The ticket itself needs changing (a new dependency, a different project, order or parent,
+     a sharper title)? `dibber edit <id> --add-dependency <id> --project <p> --note "why"`
+     (`dibber --help` lists the keys). It writes the frontmatter, keeps the `**Depends on:**`
+     line equal to `depends_on`, and dates the change under `## Status`; don't hand-edit those
+     keys. It never changes `status`, so it works on a coordinated ticket too.
 8. **Report** in a few lines: what changed, which criteria pass, and what's left.
 
 ## Rules

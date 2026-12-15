@@ -89,7 +89,7 @@ keeps working.
 - [`ticket.schema.json`](ticket.schema.json) — the JSON Schema every ticket's frontmatter
   satisfies. A repository can add a stricter schema of its own.
 - [`skills/`](skills/), [`bin/`](bin/), [`src/`](src/) — optional tooling: the `dibber`
-  command (`check`, `list`, `new`, `claim`, `done`, `init`) and the agent skills `dibber init`
+  command (`check`, `list`, `new`, `claim`, `set`, `edit`, `done`, `init`) and the agent skills `dibber init`
   installs for Claude Code, Codex, opencode and Antigravity. The format needs none of it.
 - [`tickets/`](https://immediately.run/present/github/immediately-run/dibber/main/bundle/tickets/) — Dibber's own work, kept as a Dibber store: an example of what a
   Dibber-tracked project looks like.
@@ -101,7 +101,21 @@ Markdown body. Dibber adds a filing entry if the body has no `## Status` section
 Repeat `--field KEY=VALUE` to supply declared fields, with YAML values for lists
 and maps. A key the store's `item.schema.json` requires is filled from its `default`,
 when the schema gives one and the command does not; a value you give wins. `dibber set ID --field KEY=VALUE` updates fields declared by the store's
-`item.schema.json`. You can also give `set` a status. For a worked example, see
+`item.schema.json`. You can also give `set` a status.
+
+`dibber edit ID` changes the keys a ticket was filed with: `--title`, `--description`,
+`--depends-on` (the whole list) or `--add-dependency` and `--remove-dependency`, `--parent`,
+`--order`, `--type`, `--tags` or `--add-tag` and `--remove-tag`, `--project`, `--repos` and
+`--not-before`, each with a `--no-…` form that removes the key where it has one, plus
+`--field KEY=VALUE` for the store's own keys. It refuses a dependency or parent that names no
+ticket in the store, and a dependency cycle. It rewrites the body's `**Depends on:**` line to
+match, keeping each remaining id's link or annotation, moves `updated` to today where the store
+schema allows it, and adds a dated line under `## Status` that names each change (`--note`
+gives the reason). It never writes `id` or `status`, so with a coordinator such as Baton it
+changes a coordinated ticket's keys and leaves its progress to the coordinator. Like every
+`dibber` command it writes the working tree and commits nothing.
+
+For a worked example, see
 [Keep where a ticket stands at the top](docs/current-state-field.md): a one-line field of your
 own that tells an agent reading a ticket's first lines where the work stands.
 

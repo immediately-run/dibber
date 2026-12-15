@@ -1,10 +1,13 @@
 ---
 id: DIB-34
-title: "DIB-34 — Change a filed ticket's dependencies, parent, order, title and description: dibber edit"
-status: available
+title: "DIB-34 — Change a filed ticket's keys after filing: dibber edit (dependencies, parent, order, title, description, type, tags, project, repos, not_before)"
+status: in-progress
+description: "dibber edit <id> changes the keys a ticket was filed with, which set --field refuses: dependencies (kept equal to the Depends on line), parent, order, title, description, type, tags, project, repos and not_before; never id or status, so it works on a coordinated ticket under Baton."
 depends_on: []
 order: 161
 tags: [cli, coordinator]
+assignee: Claude (for Peter Neumark)
+updated: 2026-12-15
 ---
 
 **Brief:** from the owner, 2026-11-28, asked whether Dibber should be able to change an existing ticket's dependencies: "Yes. Should Dibber be able to change dependencies of an existing ticket? This issue has come up before." Baton's home repository only lets Dibber write ticket files (`baton:B-326`), so a key Dibber writes only when filing can afterwards be changed only by hand.
@@ -28,7 +31,8 @@ A coordinator does not want to write these keys itself. They are the store's: Ba
    - `--depends-on <ids>` (the whole list), `--add-dependency <id>`, `--remove-dependency <id>`;
    - `--parent <id>`, `--no-parent`;
    - `--order <n>`;
-   - `--title "…"` (the `<id> — ` prefix kept), `--description "…"`.
+   - `--title "…"` (the `<id> — ` prefix kept), `--description "…"`;
+   - and, widened on 2026-12-15 after an agent under Baton had to hand-edit `project` ("Dibber only sets project when a ticket is filed and has no command to change it afterwards"): `--type`, `--tags` / `--add-tag` / `--remove-tag`, `--project`, `--repos`, `--not-before`, a `--no-…` form for each optional single value, and `--field KEY=VALUE` for the store's own keys, as `set` takes it. `set --field` still refuses a key Dibber defines, and now names the `edit` option that writes it.
 2. **It validates what it writes.** A dependency or parent must name a ticket (qualified ids are not checked locally), no cycle may form (R-DIB-8), and the result must pass `ticket.schema.json` and the store's `item.schema.json` (R-DIB-3). A refusal changes nothing.
 3. **It keeps R-DIB-11's courtesy lines true.** Changing `depends_on` rewrites the body's `**Depends on:**` line in the same write, and `**Used by:**` stays derived, never written to another file (R-DIB-7).
 4. **It records the change.** `updated` moves to today, and a dated line is appended to the ticket's `## Status`: which keys changed, from what to what (`--note` adds a reason).
@@ -37,10 +41,16 @@ A coordinator does not want to write these keys itself. They are the store's: Ba
 
 ### Exit criteria
 
-- [ ] Tests: `dibber edit` sets, adds and removes dependencies and keeps the `**Depends on:**` line equal; refuses an unknown id and a cycle; sets `order`, `parent`, `title` and `description`; appends a dated status line; leaves the file untouched on a refusal.
-- [ ] `dibber check` passes on the conformance stores and this store after an edit of each kind.
+- [x] Tests: `dibber edit` sets, adds and removes dependencies and keeps the `**Depends on:**` line equal; refuses an unknown id and a cycle; sets `order`, `parent`, `title` and `description`; appends a dated status line; leaves the file untouched on a refusal.
+- [x] `dibber check` passes on the conformance stores and this store after an edit of each kind.
 - [ ] `npm test` green; published in the next release.
 
 ## Status
 
 _filed 2026-11-28._
+
+_2026-12-15: claimed by Claude (for Peter Neumark)._
+
+_2026-12-15: edited `title` `DIB-34 — Change a filed ticket's dependencies, parent, order, title and description: dibber edit` → `DIB-34 — Change a filed ticket's keys after filing: dibber edit (dependencies, parent, order, title, description, type, tags, project, repos, not_before)`; `description` added: scope widened to every key Dibber defines that a ticket is filed with, project included, after an agent under Baton had to hand-edit project._
+
+_2026-12-15: built, `test/edit.test.mjs`; `npm test` green (119 tests). Tried on copies of Baton's store (658 tickets, coordinated) and Fieldhouse's (`.mdx`, annotated `**Depends on:**` lines): an annotation stays with its id, a line written as prose is left as it was with a note naming what it should say, and no coordinator command runs. Item 6: the README and both skills say it; SPEC.md is unchanged, since no format rule changes (R-DIB-11 already holds the line to `depends_on`). Left: the release, then Baton's `DIBBER_VERSION` pin and its retired `set` hint naming `dibber edit` (`baton:src/defaults/dibber.ts`, `tickets.ts`)._

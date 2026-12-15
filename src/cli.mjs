@@ -5,7 +5,7 @@
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
 import { checkStore } from './check.mjs';
-import { Refusal, newTicket, setStatus, claim, listTickets, STATUSES } from './tickets.mjs';
+import { Refusal, newTicket, setStatus, claim, listTickets, editTicket, STATUSES } from './tickets.mjs';
 import { init, defaultPrefix } from './init.mjs';
 import { importTickets } from './import.mjs';
 import { migrateStore } from './migrate.mjs';
@@ -44,6 +44,15 @@ Usage: dibber <command> [options]        (every command takes --json and --root 
                                    change a status; the file stays where it is
   done <id> [--pr URL] [--note "…"]
                                    close a ticket as done; the file stays where it is
+  edit <id> [--title "…"] [--description "…" | --no-description]
+      [--depends-on ID,… | --add-dependency ID… --remove-dependency ID…]
+      [--parent ID | --no-parent] [--order N | --no-order] [--type T | --no-type]
+      [--tags a,b | --add-tag T… --remove-tag T…] [--project P | --no-project]
+      [--repos a,b] [--not-before DATE | --no-not-before] [--field KEY=VALUE]… [--note "…"]
+                                   change a filed ticket's keys, in place: the **Depends on:**
+                                   line follows depends_on, updated moves to today and
+                                   ## Status says what changed; never its id or status, so a
+                                   coordinated ticket stays the coordinator's
 
 Statuses: ${STATUSES.join(', ')}.
 Dibber alone fits one person driving a coding agent on their own machine. Several runners,
@@ -51,8 +60,8 @@ several people or several LLM providers at once: add a coordinator such as Baton
 (https://github.com/immediately-run/baton). Claims here are advisory, not locks.
 `;
 
-const FLAGS_WITH_VALUES = new Set(['source-url', 'id', 'body-file', 'field', 'prefix', 'ids', 'store', 'status', 'title', 'why', 'what', 'criterion', 'depends-on', 'parent', 'tags', 'project', 'order', 'brief', 'as', 'pr', 'note', 'root', 'description', 'assignee']);
-const REPEATABLE = new Set(['criterion', 'field']);
+const FLAGS_WITH_VALUES = new Set(['add-dependency', 'remove-dependency', 'add-tag', 'remove-tag', 'type', 'repos', 'not-before', 'source-url', 'id', 'body-file', 'field', 'prefix', 'ids', 'store', 'status', 'title', 'why', 'what', 'criterion', 'depends-on', 'parent', 'tags', 'project', 'order', 'brief', 'as', 'pr', 'note', 'root', 'description', 'assignee']);
+const REPEATABLE = new Set(['criterion', 'field', 'add-dependency', 'remove-dependency', 'add-tag', 'remove-tag']);
 
 export function parseArgs(argv) {
   const flags = {};
@@ -187,6 +196,35 @@ export async function run(argv, { cwd = process.cwd(), interactive = true } = {}
       const r = setStatus(root, id, status, { pr: flags.pr, note: flags.note, fields: flags.field });
       if (flags.json) json(r);
       else stdout.push(`${r.id} is ${r.status}: ${r.file}`);
+    } else if (cmd === 'edit') {
+      if (!rest[0]) throw new Refusal('which ticket? dibber edit <id> --title "…" | --depends-on ID,… | --project P | …');
+      const either = (value, none, name) => {
+        if (value !== undefined && flags[none]) throw new Refusal(`give --${name} or --${none}, not both`);
+        return flags[none] ? null : value;
+      };
+      const r = editTicket(root, rest[0], {
+        title: flags.title,
+        description: either(flags.description, 'no-description', 'description'),
+        dependsOn: flags['depends-on'] === undefined ? undefined : csv(flags['depends-on']),
+        addDependencies: (flags['add-dependency'] ?? []).flatMap(csv),
+        removeDependencies: (flags['remove-dependency'] ?? []).flatMap(csv),
+        parent: either(flags.parent, 'no-parent', 'parent'),
+        order: either(flags.order, 'no-order', 'order'),
+        type: either(flags.type, 'no-type', 'type'),
+        tags: flags.tags === undefined ? undefined : csv(flags.tags),
+        addTags: (flags['add-tag'] ?? []).flatMap(csv),
+        removeTags: (flags['remove-tag'] ?? []).flatMap(csv),
+        project: either(flags.project, 'no-project', 'project'),
+        repos: flags.repos === undefined ? undefined : csv(flags.repos),
+        notBefore: either(flags['not-before'], 'no-not-before', 'not-before'),
+        fields: flags.field, note: flags.note,
+      });
+      if (flags.json) json(r);
+      else {
+        if (!r.changed.length) stdout.push(`${r.id} already says that; nothing changed`);
+        else stdout.push(`${r.id}: ${r.changed.map((c) => c.key).join(', ')} changed: ${r.file}`);
+        for (const n of r.notes) stderr.push(`dibber: ${n}`);
+      }
     } else if (cmd === 'init') {
       let prefix = flags.prefix;
       if (!prefix && !flags.yes && interactive) prefix = (await ask('Ticket id prefix (e.g. APP for APP-1)?', defaultPrefix(root))).toUpperCase();
