@@ -238,3 +238,143 @@ test('edit changes a coordinated ticket\'s keys without asking the coordinator o
   assert.deepEqual(checkStore(dir).errors, []);
   assert.ok(!existsSync(join(dir, 'tickets', `${two}.md`)), 'the .mdx file stays where it is');
 });
+
+// Custom fields: the keys a repository's own item.schema.json declares (R-DIB-3), whichever way it
+// declares them — `properties`, `patternProperties`, a `propertyNames` list of allowed keys (how
+// Baton's and Fieldhouse's schemas name most of theirs), or through `allOf` and `$ref`.
+const SCHEMAS = {
+  properties: {
+    type: 'object',
+    properties: {
+      tier: { enum: ['routine', 'judgement', 'critical'] },
+      course: { type: 'string', pattern: '^[a-z0-9-]+$' },
+      owns: { type: ['object', 'array'] },
+      topics: { type: 'array', items: { type: 'string' } },
+      cost: { type: 'number' },
+    },
+    patternProperties: { '^x_': {} },
+  },
+  propertyNames: {
+    type: 'object',
+    propertyNames: { enum: ['title', 'id', 'status', 'description', 'depends_on', 'tags', 'tier', 'course', 'owns', 'topics', 'cost', 'x_note', 'updated'] },
+    properties: { owns: { type: ['object', 'array'] }, topics: { type: 'array', items: { type: 'string' } }, course: { type: 'string' } },
+  },
+  refs: {
+    type: 'object',
+    definitions: { own: { properties: { tier: { $ref: '#/definitions/tier' }, course: { type: 'string' }, owns: {}, topics: { type: 'array', items: { type: 'string' } }, cost: {} }, patternProperties: { '^x_': {} } }, tier: { enum: ['routine', 'judgement', 'critical'] } },
+    allOf: [{ $ref: '#/definitions/own' }],
+  },
+};
+
+for (const [shape, schema] of Object.entries(SCHEMAS)) {
+  test(`new, set and edit write a store's custom fields declared by ${shape}`, async () => {
+    const { dir, file, read } = await store();
+    writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify(schema));
+    writeFileSync(file('APP-1'), read('APP-1').replace(/^description:.*\n/m, ''));
+    const r = await dibber(dir, 'new', '--title', 'Custom', '--field', 'tier=routine', '--field', 'owns={}', '--json');
+    ok(r);
+    const id = JSON.parse(r.stdout).id;
+    assert.match(read(id), /^tier: routine$/m);
+    ok(await dibber(dir, 'set', id, '--field', 'tier=judgement'));
+    assert.match(read(id), /^tier: judgement$/m);
+
+    const e = await dibber(dir, 'edit', id, '--field', 'tier=critical', '--field', 'course=2026', '--field', 'topics=[api, 2027]',
+      '--field', 'owns={src/cli: true}', '--field', 'x_note="Hello: there"', '--field', 'cost=3', '--note', 'scoped', '--json');
+    ok(e);
+    assert.deepEqual(JSON.parse(e.stdout).changed.map((c) => c.key).sort(), ['cost', 'course', 'owns', 'topics', 'tier', 'x_note'].sort());
+    let text = read(id);
+    assert.match(text, /^tier: critical$/m);
+    assert.match(text, /^course: "2026"$/m, 'a text field keeps a number-like value as text');
+    assert.match(text, /^topics: \[api, "2027"\]$/m, 'a list of text keeps its items text');
+    assert.match(text, /^cost: 3$/m, 'a key with no text type takes YAML as it reads');
+    assert.match(text, /^owns:\n {2}src\/cli: true$/m);
+    assert.match(text, /^x_note: "Hello: there"$/m);
+    assert.ok(text.includes('`tier` `judgement` → `critical`'), text);
+    assert.ok(text.includes('`owns` `{}` → `{src/cli: true}`'), text);
+    assert.ok(text.includes('`course` none → `2026`'), text);
+    assert.deepEqual(checkStore(dir).errors, []);
+
+    // --unset removes a custom field; the map keeps its block style when changed again.
+    ok(await dibber(dir, 'edit', id, '--unset', 'course', '--unset', 'x_note', '--field', 'owns={src/cli: true, src/api: true}'));
+    text = read(id);
+    assert.doesNotMatch(text, /^(course|x_note):/m);
+    assert.match(text, /^owns:\n {2}src\/cli: true\n {2}src\/api: true$/m);
+    assert.ok(text.includes('`course` `2026` → none'), text);
+    assert.deepEqual(checkStore(dir).errors, []);
+
+    // Refusals change nothing.
+    const before = read(id);
+    for (const [args, message] of [
+      [['--field', 'nope=1'], /`nope` is not declared/],
+      [['--unset', 'nope'], /`nope` is not declared/],
+      [['--unset', 'project'], /Dibber-owned key `project`; use `dibber edit <id> --no-project`/],
+      [['--field', 'tier=heroic'], shape === 'propertyNames' ? null : /`tier` must be one of: routine, judgement, critical/],
+      [['--field', 'course=x', '--unset', 'course'], /not both/],
+    ]) {
+      if (!message) continue;
+      const refused = await dibber(dir, 'edit', id, ...args);
+      assert.equal(refused.code, 2, args.join(' '));
+      assert.match(refused.stderr, message, args.join(' '));
+      assert.equal(read(id), before, args.join(' '));
+    }
+  });
+}
+
+test('edit refuses to unset a custom field the store schema requires', async () => {
+  const { dir, read, file2 } = await store();
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({
+    type: 'object', required: ['owns'], properties: { owns: { type: ['object', 'array'], default: {} } },
+  }));
+  const id = await file2('Owned');
+  assert.match(read(id), /^owns: \{\}$/m);
+  const before = read(id);
+  const r = await dibber(dir, 'edit', id, '--unset', 'owns');
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /the required key `owns` is missing/);
+  assert.equal(read(id), before);
+});
+
+test('a store schema\'s propertyNames list orders the frontmatter new and edit write', async () => {
+  const { dir, read, file2 } = await store();
+  const order = ['title', 'id', 'project', 'status', 'updated', 'description', 'tier', 'depends_on', 'tags'];
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({ type: 'object', propertyNames: { enum: order } }));
+  const id = await file2('Ordered', '--project', 'web', '--description', 'Why.');
+  const keys = (text) => text.split('---')[1].trim().split('\n').map((l) => l.split(':')[0]);
+  assert.deepEqual(keys(read(id)), ['title', 'id', 'project', 'status', 'description', 'depends_on']);
+  ok(await dibber(dir, 'edit', id, '--field', 'tier=routine', '--tags', 'ui'));
+  assert.deepEqual(keys(read(id)), ['title', 'id', 'project', 'status', 'updated', 'description', 'tier', 'depends_on', 'tags']);
+});
+
+test('edit writes a coordinated ticket\'s custom fields, Baton-style schema and all', async () => {
+  const { dir, read } = await store('B');
+  writeFileSync(join(dir, '.dibber', 'config.json'), JSON.stringify({
+    store: 'tickets', prefix: 'B', spec: '1.1', coordinator: { next: [process.execPath, '-e', 'process.exit(3)'] },
+  }));
+  writeFileSync(join(dir, 'tickets', 'item.schema.json'), JSON.stringify({
+    type: 'object',
+    required: ['title', 'id', 'status', 'tags', 'topics', 'owns', 'prs', 'depends_on'],
+    propertyNames: { enum: ['title', 'id', 'project', 'status', 'updated', 'repos', 'description', 'topics', 'owns', 'prs', 'depends_on', 'tier', 'order', 'tags', 'course'] },
+    properties: {
+      status: { enum: ['available', 'in-progress', 'in-review', 'orchestrator', 'deferred', 'deprioritized', 'superseded', 'done'] },
+      course: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,39}$' },
+      topics: { type: 'array', items: { type: 'string' }, default: [] },
+      owns: { type: ['object', 'array'], default: {} },
+      prs: { type: 'array', items: { type: 'string' }, default: [] },
+      tags: { type: 'array', items: { type: 'string' }, default: [] },
+    },
+  }));
+  const r = await dibber(dir, 'new', '--offline', '--mdx', '--title', 'Coordinated', '--field', 'tier=routine', '--json');
+  ok(r);
+  const id = JSON.parse(r.stdout).id;
+  assert.match(read(id, '.mdx'), /^status: orchestrator$/m);
+  ok(await dibber(dir, 'edit', id, '--field', 'course=fast-lane', '--field', 'topics=[gateway]', '--field', 'tier=critical', '--project', 'cli'));
+  const text = read(id, '.mdx');
+  assert.match(text, /^status: orchestrator$/m);
+  assert.match(text, /^course: fast-lane$/m);
+  assert.match(text, /^topics: \[gateway\]$/m);
+  assert.match(text, /^tier: critical$/m);
+  assert.deepEqual(checkStore(dir).errors.filter((e) => e.file === `tickets/${id}.mdx`), []);
+  const bad = await dibber(dir, 'edit', id, '--field', 'course=Not A Course');
+  assert.equal(bad.code, 2);
+  assert.match(bad.stderr, /`course` must match pattern/);
+});

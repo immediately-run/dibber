@@ -8,9 +8,9 @@ import { randomInt } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { Document, isSeq, parseDocument, visit } from 'yaml';
+import { Document, isMap, isSeq, parseDocument, visit } from 'yaml';
 import { readStore, splitFrontmatter, rel, LIVE, CLOSED, CLOSED_WITHDRAWN, COORDINATED, STATUSES, hasCoordinator, takesAnyPrefix, ID_RE, QUALIFIED_RE, idNumber, asList, byOrderThenId } from './store.mjs';
-import { checkStore, TICKET_SCHEMA, schemaAllowsKey } from './check.mjs';
+import { checkStore, TICKET_SCHEMA, schemaAllowsKey, schemaDeclaresKey, schemaForKey, schemaKeyOrder } from './check.mjs';
 import { coordinatorStates, describeFailure } from './coordinator.mjs';
 
 export class Refusal extends Error {}
@@ -166,8 +166,7 @@ function extensionFields(store, entries, readerOnly = false) {
         ?? `dibber edit <id> --${key.replace(/_/g, '-')} …`;
       throw new Refusal(`--field cannot write Dibber-owned key \`${key}\`; use \`${how}\``);
     }
-    if (!builtIn && !Object.hasOwn(schema?.properties ?? {}, key)
-        && !Object.keys(schema?.patternProperties ?? {}).some((pattern) => new RegExp(pattern).test(key))) {
+    if (!builtIn && !schemaDeclaresKey(schema, key)) {
       throw new Refusal(`--field key \`${key}\` is not declared in the ticket schema`);
     }
     const source = entry.slice(separator + 1);
@@ -179,9 +178,41 @@ function extensionFields(store, entries, readerOnly = false) {
     } catch {
       throw new Refusal(`--field \`${key}\` is not valid YAML`);
     }
-    fields.set(key, value);
+    fields.set(key, asSchemaSays(schemaForKey(schema, key), value, source));
   }
-  return { fields, keys: Object.keys(schema?.properties ?? {}) };
+  return { fields, keys: schemaKeyOrder(schema) };
+}
+
+// A value YAML reads as a number, a boolean or null, where the store schema says the key holds
+// text, is the text as given: `--field course=2026` writes `"2026"`, not 2026.
+const SCALAR = new Set(['number', 'boolean']);
+function textOnly(sub) {
+  if (!sub || typeof sub !== 'object') return false;
+  if (Array.isArray(sub.enum)) return sub.enum.length > 0 && sub.enum.every((v) => typeof v === 'string');
+  if (typeof sub.const === 'string') return true;
+  const types = Array.isArray(sub.type) ? sub.type : [sub.type];
+  return types.includes('string') && !types.some((t) => ['number', 'integer', 'boolean', 'null', 'array', 'object'].includes(t));
+}
+function asSchemaSays(sub, value, source) {
+  if (textOnly(sub) && (SCALAR.has(typeof value) || value === null)) return source;
+  if (Array.isArray(value) && sub?.type === 'array' && textOnly(sub.items)) {
+    return value.map((v) => (SCALAR.has(typeof v) ? String(v) : v));
+  }
+  return value;
+}
+
+/** Store keys to remove (`dibber edit --unset KEY`): declared by the store schema, never one of
+ *  Dibber's, which have their own `--no-…` options. */
+function unsetKeys(store, names) {
+  const schema = storeSchema(store);
+  for (const key of names ?? []) {
+    if (Object.hasOwn(TICKET_SCHEMA.properties, key) || key === 'page') {
+      const flag = ['description', 'parent', 'order', 'type', 'project', 'not_before'].includes(key) ? `--no-${key.replace(/_/g, '-')}` : null;
+      throw new Refusal(`--unset cannot remove Dibber-owned key \`${key}\`${flag ? `; use \`dibber edit <id> ${flag}\`` : ''}`);
+    }
+    if (!schemaDeclaresKey(schema, key)) throw new Refusal(`--unset key \`${key}\` is not declared in the ticket schema`);
+  }
+  return [...new Set(names ?? [])];
 }
 
 // A store schema that lists `id` orders the whole frontmatter (DIB-33). One that declares only
@@ -384,10 +415,17 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // A value for the dated status line: a code span, safe in MDX and wide enough for any backtick in it.
 function shown(v) {
   if (isEmpty(v)) return 'none';
-  const text = Array.isArray(v) ? `[${v.join(', ')}]` : String(v);
+  const text = typeof v === 'object' ? flowText(v) : String(v);
   const ticks = '`'.repeat(Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length)) + 1);
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
   return `${ticks}${pad}${text}${pad}${ticks}`;
+}
+
+// A list or a map as one line of YAML: `[a, b]`, `{src/cli: true}`.
+function flowText(v) {
+  const doc = new Document(v);
+  visit(doc, { Collection(_, node) { node.flow = true; } });
+  return doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trim();
 }
 
 /** The ticket ids `id`'s new `deps` would lead back to `id` through, or null: R-DIB-8's no-cycle rule. */
@@ -574,8 +612,12 @@ export function editTicket(root, id, opts = {}) {
 
   const { fields, keys } = extensionFields(store, opts.fields, true);
   for (const [key, value] of fields) next.set(key, value);
+  for (const key of unsetKeys(store, opts.unset)) {
+    if (fields.has(key)) throw new Refusal(`give --field ${key}=… or --unset ${key}, not both`);
+    next.set(key, undefined);
+  }
 
-  if (!next.size) throw new Refusal(`nothing to change: dibber edit ${id} --title|--description|--depends-on|--add-dependency|--remove-dependency|--parent|--order|--type|--tags|--add-tag|--remove-tag|--project|--repos|--not-before|--field KEY=VALUE`);
+  if (!next.size) throw new Refusal(`nothing to change: dibber edit ${id} --title|--description|--depends-on|--add-dependency|--remove-dependency|--parent|--order|--type|--tags|--add-tag|--remove-tag|--project|--repos|--not-before|--field KEY=VALUE|--unset KEY`);
 
   const changed = [];
   for (const [key, value] of next) {
@@ -596,10 +638,14 @@ export function editTicket(root, id, opts = {}) {
       continue;
     }
     const had = doc.has(key);
-    if (Array.isArray(to)) {
+    if (to !== null && typeof to === 'object') {
+      // Keep a collection in the style the file wrote it: a block list stays a block list. A new
+      // list is written flow, as `new` writes one; a new map, block, unless it is empty.
       const node = doc.createNode(to);
       const before = doc.get(key, true);
-      node.flow = isSeq(before) && to.length ? Boolean(before.flow) : true; // keep a block list a block list
+      const size = Array.isArray(to) ? to.length : Object.keys(to).length;
+      const kept = (isSeq(before) || isMap(before)) && before.items.length && size ? Boolean(before.flow) : null;
+      node.flow = kept ?? (Array.isArray(to) || size === 0);
       doc.set(key, node);
     } else doc.set(key, to);
     if (!had) placeNewKey(doc, key, keyOrder);

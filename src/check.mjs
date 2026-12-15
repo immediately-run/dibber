@@ -70,6 +70,75 @@ export function schemaAllowsKey(schema, key) {
   }
 }
 
+// The parts of a store schema that say which top-level keys a ticket has: the schema itself and
+// what it pulls in through `allOf` and local `$ref`s (`#/definitions/…`, `#/$defs/…`).
+function schemaParts(schema, root = schema, seen = new Set()) {
+  if (!schema || typeof schema !== 'object' || seen.has(schema)) return [];
+  seen.add(schema);
+  const parts = [schema];
+  if (typeof schema.$ref === 'string' && schema.$ref.startsWith('#/')) {
+    const target = schema.$ref.slice(2).split('/').reduce((at, k) => at?.[k.replace(/~1/g, '/').replace(/~0/g, '~')], root);
+    parts.push(...schemaParts(target, root, seen));
+  }
+  for (const sub of Array.isArray(schema.allOf) ? schema.allOf : []) parts.push(...schemaParts(sub, root, seen));
+  return parts;
+}
+
+// A probe no store would name: a `propertyNames` that turns it away lists the keys it allows.
+const PROBE_KEY = '\u0000dibber-undeclared-key';
+const namesAccept = (names, key) => {
+  try {
+    return ajv.validate({ propertyNames: names }, { [key]: null });
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether a store schema declares `key` as a ticket key of its own, so `--field` may write it
+ * ([DIB-33](../tickets/DIB-33.md)): `properties` names it, a `patternProperties` pattern matches
+ * it, or a `propertyNames` that lists the allowed keys (an `enum`, a `const`, a `pattern`)
+ * accepts it — Baton's and Fieldhouse's schemas name most of their keys that way. Read through
+ * `allOf` and local `$ref`s.
+ */
+export function schemaDeclaresKey(schema, key) {
+  for (const part of schemaParts(schema)) {
+    if (part.properties && typeof part.properties === 'object' && Object.hasOwn(part.properties, key)) return true;
+    if (Object.keys(part.patternProperties ?? {}).some((pattern) => { try { return new RegExp(pattern, 'u').test(key); } catch { return false; } })) return true;
+    if (part.propertyNames !== undefined && part.propertyNames !== true && !namesAccept(part.propertyNames, PROBE_KEY) && namesAccept(part.propertyNames, key)) return true;
+  }
+  return false;
+}
+
+/** The subschema a store schema gives `key`'s value, or null: from `properties`, else the first
+ *  matching `patternProperties`, with a local `$ref` followed. */
+export function schemaForKey(schema, key) {
+  for (const part of schemaParts(schema)) {
+    let sub = part.properties && typeof part.properties === 'object' && Object.hasOwn(part.properties, key) ? part.properties[key] : undefined;
+    if (sub === undefined) {
+      const pattern = Object.keys(part.patternProperties ?? {}).find((p) => { try { return new RegExp(p, 'u').test(key); } catch { return false; } });
+      if (pattern !== undefined) sub = part.patternProperties[pattern];
+    }
+    if (sub && typeof sub === 'object') {
+      const merged = Object.assign({}, ...schemaParts(sub, schema).reverse());
+      delete merged.$ref;
+      return merged;
+    }
+  }
+  return null;
+}
+
+/** The order a store schema gives its keys ([DIB-40](../tickets/DIB-40.md)): a `propertyNames`
+ *  enum's, which lists every key a ticket may carry, then `properties`' keys it leaves out. */
+export function schemaKeyOrder(schema) {
+  const keys = [];
+  for (const part of schemaParts(schema)) {
+    if (Array.isArray(part.propertyNames?.enum)) keys.push(...part.propertyNames.enum.filter((k) => typeof k === 'string'));
+  }
+  for (const part of schemaParts(schema)) keys.push(...Object.keys(part.properties && typeof part.properties === 'object' ? part.properties : {}));
+  return [...new Set(keys)];
+}
+
 /**
  * Check the store in the repository at `root`.
  * @returns {{ store, errors: Problem[], warnings: Problem[] }} where Problem is

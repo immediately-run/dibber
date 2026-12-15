@@ -99,7 +99,11 @@ keeps working.
 Use `dibber new --title "…"` to file a ticket. Point `--body-file PATH` at a complete
 Markdown body. Dibber adds a filing entry if the body has no `## Status` section.
 Repeat `--field KEY=VALUE` to supply declared fields, with YAML values for lists
-and maps. A key the store's `item.schema.json` requires is filled from its `default`,
+and maps. A store's `item.schema.json` declares a key by naming it in `properties`, matching it
+in `patternProperties`, or listing it in a `propertyNames` `enum` (read through `allOf` and local
+`$ref`s); `--field` refuses any other key, so a typo cannot slip in. Where the schema says a key
+holds text, a value YAML would read as a number or a boolean is written as text
+(`--field course=2026` writes `"2026"`). A key the store's `item.schema.json` requires is filled from its `default`,
 when the schema gives one and the command does not; a value you give wins. `dibber set ID --field KEY=VALUE` updates fields declared by the store's
 `item.schema.json`. You can also give `set` a status.
 
@@ -107,8 +111,9 @@ when the schema gives one and the command does not; a value you give wins. `dibb
 `--depends-on` (the whole list) or `--add-dependency` and `--remove-dependency`, `--parent`,
 `--order`, `--type`, `--tags` or `--add-tag` and `--remove-tag`, `--project`, `--repos` and
 `--not-before`, each with a `--no-…` form that removes the key where it has one, plus
-`--field KEY=VALUE` for the store's own keys. It refuses a dependency or parent that names no
-ticket in the store, and a dependency cycle. It rewrites the body's `**Depends on:**` line to
+`--field KEY=VALUE` and `--unset KEY` for the store's own keys. A new key goes where the store
+schema's key order puts it, and a list or map keeps the style the file wrote it in. It refuses a dependency or parent that names no
+ticket in the store, a dependency cycle, and any value the store schema rejects. It rewrites the body's `**Depends on:**` line to
 match, keeping each remaining id's link or annotation, moves `updated` to today where the store
 schema allows it, and adds a dated line under `## Status` that names each change (`--note`
 gives the reason). It never writes `id` or `status`, so with a coordinator such as Baton it

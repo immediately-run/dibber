@@ -48,8 +48,9 @@ Usage: dibber <command> [options]        (every command takes --json and --root 
       [--depends-on ID,… | --add-dependency ID… --remove-dependency ID…]
       [--parent ID | --no-parent] [--order N | --no-order] [--type T | --no-type]
       [--tags a,b | --add-tag T… --remove-tag T…] [--project P | --no-project]
-      [--repos a,b] [--not-before DATE | --no-not-before] [--field KEY=VALUE]… [--note "…"]
-                                   change a filed ticket's keys, in place: the **Depends on:**
+      [--repos a,b] [--not-before DATE | --no-not-before] [--field KEY=VALUE]… [--unset KEY]…
+      [--note "…"]                 change a filed ticket's keys, in place (--field and --unset:
+                                   the store schema's own keys): the **Depends on:**
                                    line follows depends_on, updated moves to today and
                                    ## Status says what changed; never its id or status, so a
                                    coordinated ticket stays the coordinator's
@@ -60,8 +61,8 @@ several people or several LLM providers at once: add a coordinator such as Baton
 (https://github.com/immediately-run/baton). Claims here are advisory, not locks.
 `;
 
-const FLAGS_WITH_VALUES = new Set(['add-dependency', 'remove-dependency', 'add-tag', 'remove-tag', 'type', 'repos', 'not-before', 'source-url', 'id', 'body-file', 'field', 'prefix', 'ids', 'store', 'status', 'title', 'why', 'what', 'criterion', 'depends-on', 'parent', 'tags', 'project', 'order', 'brief', 'as', 'pr', 'note', 'root', 'description', 'assignee']);
-const REPEATABLE = new Set(['criterion', 'field', 'add-dependency', 'remove-dependency', 'add-tag', 'remove-tag']);
+const FLAGS_WITH_VALUES = new Set(['unset', 'add-dependency', 'remove-dependency', 'add-tag', 'remove-tag', 'type', 'repos', 'not-before', 'source-url', 'id', 'body-file', 'field', 'prefix', 'ids', 'store', 'status', 'title', 'why', 'what', 'criterion', 'depends-on', 'parent', 'tags', 'project', 'order', 'brief', 'as', 'pr', 'note', 'root', 'description', 'assignee']);
+const REPEATABLE = new Set(['criterion', 'field', 'unset', 'add-dependency', 'remove-dependency', 'add-tag', 'remove-tag']);
 
 export function parseArgs(argv) {
   const flags = {};
@@ -217,7 +218,7 @@ export async function run(argv, { cwd = process.cwd(), interactive = true } = {}
         project: either(flags.project, 'no-project', 'project'),
         repos: flags.repos === undefined ? undefined : csv(flags.repos),
         notBefore: either(flags['not-before'], 'no-not-before', 'not-before'),
-        fields: flags.field, note: flags.note,
+        fields: flags.field, unset: flags.unset, note: flags.note,
       });
       if (flags.json) json(r);
       else {
