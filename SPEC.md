@@ -1,6 +1,6 @@
 # Dibber — the git-native ticket format
 
-**Version:** 1.1 · **Status:** current · **History:** [SPEC_HISTORY.md](SPEC_HISTORY.md)
+**Version:** 1.2 · **Status:** current · **History:** [SPEC_HISTORY.md](SPEC_HISTORY.md)
 
 **Dibber** is a way of keeping tickets in a git repository: one Markdown file per ticket, its
 frontmatter the ticket's fields, its body the record of the work, and a closed ticket kept where
@@ -96,6 +96,16 @@ ticket file (a store leaving a coordinator may need `prefix` dropped:
     and takes nothing else from it. Both commands run code the repository names, so a reader
     runs them only in a repository its user trusts, and always offers a way not to
     (`dibber list --offline`).
+  - **External allocation.** `dibber new --external` requests a new id excluded from
+    automated claims. It requires `coordinator.next` and `status: orchestrator`. Refuse
+    `--offline` and `--id`. Run the configured command with `DIBBER_COORDINATOR_PROTOCOL=2`
+    and `DIBBER_EXECUTION=external`, identifying the client as `DIBBER_CLIENT=dibber/<version>`.
+    Ordinary allocation uses protocol 1 without an execution request, regardless of
+    inherited environment values. The coordinator reserves the id and its exclusion
+    together before answering with one JSON object `{"id":"B-512","execution":"external"}`.
+    Require a successful exit, that acknowledgment and a free whole id. Otherwise write
+    nothing and never fall back to local allocation. Execution ownership stays with the
+    coordinator; the ticket has the same format as an ordinary coordinated ticket.
   - **Across repositories.** `<repository>:<id>` (`baton:B-111`) names a ticket in another
     repository's store; an unqualified id is always the store's own. What a repository name
     resolves to is the reader's configuration.

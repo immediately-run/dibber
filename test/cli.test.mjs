@@ -23,12 +23,39 @@ const dibber = async (dir, ...args) => run(args, { cwd: dir, interactive: false 
 const tree = (dir) => execFileSync('find', ['.', '-path', './.git', '-prune', '-o', '(', '-type', 'f', '-o', '-type', 'l', ')', '-print'], { cwd: dir, encoding: 'utf8' }).split('\n').filter(Boolean).sort();
 const snapshot = (dir) => tree(dir).map((f) => [f, lstatSync(join(dir, f)).isSymbolicLink() ? `-> ${readlinkSync(join(dir, f))}` : readFileSync(join(dir, f), 'utf8')]);
 
+test('new --external requires a coordinated reservation and writes no execution field', async () => {
+  const { dir } = repo();
+  await dibber(dir, 'init', '--yes', '--prefix', 'B');
+  const file = (...flags) => dibber(dir, 'new', '--external', '--title', 'Outside', '--json', ...flags);
+  assert.notEqual((await file()).code, 0);
+  const set = (script) => writeFileSync(join(dir, '.dibber/config.json'), JSON.stringify({
+    prefix: 'B', coordinator: { next: [process.execPath, '-e', script] },
+  }));
+  for (const output of ['B-42', '42', '{}', '{"id":"B-42","execution":"factory"}', '{"id":"../B-42","execution":"external"}']) {
+    set(`console.log(${JSON.stringify(output)})`);
+    const before = snapshot(dir);
+    assert.notEqual((await file()).code, 0);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  set(`const e = process.env;
+    if (e.DIBBER_COORDINATOR_PROTOCOL !== '2' || e.DIBBER_EXECUTION !== 'external' || !e.DIBBER_CLIENT.startsWith('dibber/')) process.exit(1);
+    console.log(JSON.stringify({id:'B-42', execution:'external'}))`);
+  for (const flags of [['--id', 'B-10'], ['--offline'], ['--status', 'available']]) assert.notEqual((await file(...flags)).code, 0);
+  const r = await file();
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).external, true);
+  const text = readFileSync(join(dir, 'tickets/B-42.md'), 'utf8');
+  assert.match(text, /^status: orchestrator$/m);
+  assert.doesNotMatch(text, /^execution:/m);
+  assert.notEqual((await file()).code, 0);
+});
+
 test('init --yes in an empty repository: check passes and list shows the first ticket', async () => {
   const { dir } = repo();
   const r = await dibber(dir, 'init', '--yes');
   assert.equal(r.code, 0, r.stderr);
   assert.ok(existsSync(join(dir, '.dibber', 'config.json')));
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.dibber', 'config.json'), 'utf8')), { store: 'tickets', prefix: 'RA', spec: '1.1' });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.dibber', 'config.json'), 'utf8')), { store: 'tickets', prefix: 'RA', spec: SPEC_VERSION });
   const c = await dibber(dir, 'check');
   assert.equal(c.code, 0);
   assert.match(c.stdout, /tickets\/: 1 ticket, no problems/);

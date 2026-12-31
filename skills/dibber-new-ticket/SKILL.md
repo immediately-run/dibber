@@ -41,6 +41,9 @@ https://github.com/immediately-run/dibber/blob/main/SPEC.md
    next free id, writes the file and checks it. If an allocator reserved the id, pass
    `--id`. In a trusted repository with `coordinator.next` configured, the command
    asks the coordinator for an id. Use `--offline` to explicitly allocate locally.
+   For work the user wants kept outside the factory, check that `dibber --help`
+   lists `--external` and use `dibber new --external`. Stop if the coordinator
+   cannot confirm the reservation. Never retry that filing with `--id` or `--offline`.
    Use `--body-file PATH` for a complete Markdown body and repeat `--field KEY=VALUE`
    for fields declared in the store schema. Got something wrong, or filed it before you knew
    its project or dependencies? `dibber edit <id> --project P --add-dependency ID …` changes

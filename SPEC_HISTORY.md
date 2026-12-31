@@ -4,6 +4,14 @@ Every version of [the Dibber specification](SPEC.md), newest first. Each version
 pinned by its git tag, `spec-v<version>`. How versions are numbered is
 [R-DIB-15](SPEC.md#versions).
 
+## 1.2 — 2026-12-31
+
+R-DIB-4 adds opt-in external allocation. A coordinator acknowledges the exclusion
+with the id before the writer creates the ticket. Existing stores and ordinary
+allocation keep their previous meaning.
+
+- **Planned tag:** `spec-v1.2`.
+
 ## 1.1 — 2026-12-05
 
 A store with a coordinator takes ids as the coordinator gives them
