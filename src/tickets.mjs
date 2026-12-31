@@ -72,7 +72,7 @@ function reservedId(root, store, id) {
   return id;
 }
 
-function coordinatorId(root, store, coordinator) {
+function coordinatorId(root, store, coordinator, external) {
   const argv = coordinator?.next;
   if (!Array.isArray(argv) || !argv[0] || !argv.every((arg) => typeof arg === 'string')) {
     throw new Refusal('coordinator.next must be an executable and its arguments');
@@ -80,13 +80,25 @@ function coordinatorId(root, store, coordinator) {
   // The prefix only when it is needed: a coordinator that prints whole ids needs none (DIB-41).
   const prefixOf = () => storePrefix(store);
   const [command, ...args] = argv.map((arg) => (arg.includes('<prefix>') ? arg.replaceAll('<prefix>', prefixOf()) : arg));
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const env = { ...process.env, DIBBER_CLIENT: `dibber/${version}`, DIBBER_COORDINATOR_PROTOCOL: external ? '2' : '1' };
+  if (external) env.DIBBER_EXECUTION = 'external';
+  else delete env.DIBBER_EXECUTION;
   let output;
   try {
     output = execFileSync(command, args, {
-      cwd: root, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: root, env, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (err) {
-    throw new Refusal(`the coordinator failed to allocate a ticket id: it ${describeFailure(err)}; pass --offline to use local allocation`);
+    throw new Refusal(`the coordinator failed to allocate a ticket id: it ${describeFailure(err)}${external ? '' : '; pass --offline to use local allocation'}`);
+  }
+  if (external) {
+    let answer;
+    try { answer = JSON.parse(output); } catch { /* A protocol 1 id cannot acknowledge exclusion. */ }
+    if (answer?.execution !== 'external' || typeof answer.id !== 'string' || !ID_RE.test(answer.id)) {
+      throw new Refusal('the coordinator did not confirm an external reservation with a whole ticket id');
+    }
+    return reservedId(root, store, answer.id);
   }
   // The last line is a whole id, taken as it is, or a bare number, which gets the prefix (DIB-41).
   const last = output.trimEnd().split(/\r?\n/).at(-1).trim();
@@ -225,11 +237,14 @@ function orderFields(meta, keys) {
 }
 
 // Share the writer's ID allocation policy with the import command ([DIB-16](../tickets/DIB-16.md)).
-export function allocateTicketId(root, store, { id, offline } = {}) {
-  if (id !== undefined) return reservedId(root, store, id);
+export function allocateTicketId(root, store, { id, offline, external } = {}) {
   const coordinator = store.settings.raw?.coordinator;
+  if (external && (id !== undefined || offline || !coordinator?.next)) {
+    throw new Refusal('--external needs coordinator.next and cannot be combined with --offline or --id');
+  }
+  if (id !== undefined) return reservedId(root, store, id);
   return coordinator !== undefined && !offline
-    ? coordinatorId(root, store, coordinator)
+    ? coordinatorId(root, store, coordinator, external)
     : nextId(root, store);
 }
 
@@ -251,6 +266,7 @@ export function newTicket(root, opts) {
   }
   const coordinated = hasCoordinator(store.settings);
   const initial = opts.status ?? (coordinated ? COORDINATED : 'available');
+  if (opts.external && initial !== COORDINATED) throw new Refusal('--external needs a coordinator and status: orchestrator');
   if (![...LIVE, COORDINATED].includes(initial)) throw new Refusal(`a new ticket's status is one of ${[...LIVE, COORDINATED].join(', ')}`);
   if (initial === COORDINATED && !coordinated) throw new Refusal(`\`${COORDINATED}\` needs a \`coordinator\` in .dibber/config.json`);
   const id = allocateTicketId(root, store, opts);
@@ -298,7 +314,7 @@ export function newTicket(root, opts) {
   const ext = opts.mdx ? '.mdx' : '.md';
   const path = join(store.storeDir, `${id}${ext}`);
   writeChecked(root, path, text, { create: true });
-  return { id, file: rel(root, path), ...(offline && { offline: true }) };
+  return { id, file: rel(root, path), ...(offline && { offline: true }), ...(opts.external && { external: true }) };
 }
 
 /** Find a ticket by id, open or closed. */

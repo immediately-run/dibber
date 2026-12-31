@@ -130,7 +130,7 @@ configure its allocator in `.dibber/config.json`:
 ```json
 {
   "coordinator": {
-    "next": ["npx", "@immediately-run/baton", "tickets", "next", "ticket-<prefix>"],
+    "next": ["npx", "@immediately-run/baton", "tickets", "next", "ticket-<prefix>", "--coordinator"],
     "status": ["npx", "@immediately-run/baton", "tickets", "status", "<ids>", "--coordinator"]
   }
 }
@@ -146,6 +146,12 @@ new tickets say `status: orchestrator`: their progress and closure are its recor
 not), and `claim`, `done` and the live statuses are refused. Both commands run code the
 repository names, so use them in repositories you trust. Commit
 ticket changes through your usual Git workflow.
+
+For work outside the factory, use `dibber new --external --title "Fix the outage"`.
+Check that `dibber --help` lists `--external` first: older clients may ignore the flag.
+The coordinator must confirm the reservation before Dibber writes a file. There is
+no offline fallback. With Baton, wait for the filing to sync and use `baton ticket
+factory REPO:ID` once outside work has stopped and the factory should take over.
 
 ## Install the skills in your agent
 

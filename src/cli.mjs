@@ -28,7 +28,8 @@ Usage: dibber <command> [options]        (every command takes --json and --root 
                                    the overview: what is ready, in progress and waiting;
                                    --offline does not ask the coordinator
   new --title "…" [--why "…"] [--what "…"] [--criterion "…"]… [--depends-on ID,…]
-      [--id ID] [--offline] [--body-file PATH] [--field KEY=VALUE]…
+      [--id ID | --offline | --external] [--body-file PATH] [--field KEY=VALUE]…
+                                   --external reserves work outside the factory through the coordinator
       [--parent ID] [--tags a,b] [--project P] [--order N] [--brief "…"] [--mdx]
       [--status S]
                                    file a ticket with the next free id; its status is
@@ -158,14 +159,14 @@ export async function run(argv, { cwd = process.cwd(), interactive = true } = {}
       else stdout.push(formatList(rows));
     } else if (cmd === 'new') {
       const r = newTicket(root, {
-        id: flags.id, offline: flags.offline, fields: flags.field,
+        id: flags.id, offline: flags.offline, external: flags.external, fields: flags.field,
         bodyFile: flags['body-file'] === undefined ? undefined : resolve(cwd, flags['body-file']),
         status: flags.status, title: flags.title, why: flags.why, what: flags.what, criteria: flags.criterion ?? [],
         dependsOn: csv(flags['depends-on']), parent: flags.parent, tags: csv(flags.tags), project: flags.project,
         order: flags.order, brief: flags.brief, description: flags.description, assignee: flags.assignee, mdx: flags.mdx,
       });
       if (flags.json) json(r);
-      else stdout.push(`filed ${r.id}: ${r.file}${r.offline ? ' (offline allocation)' : ''}`);
+      else stdout.push(`filed ${r.id}: ${r.file}${r.external ? ' (external reservation)' : r.offline ? ' (offline allocation)' : ''}`);
     } else if (cmd === 'migrate') {
       const updated = migrateStore(root, { toOrchestrator: flags['to-orchestrator'] });
       if (flags.json) json({ updated });
